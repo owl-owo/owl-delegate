@@ -1,5 +1,7 @@
 # owl-delegate
 
+![owl-delegate：把任务交给已授权的 Claude Code、Codex 或 Antigravity，再回收结果](assets/readme/hero.svg)
+
 **把一件边界清楚的事，交给合适的 Agent。**
 
 用自然语言提出委派，或从任务看板交接一张卡。owl-delegate 将任务发给已授权的 Claude Code、Codex 或 Antigravity，再把结果交还给你。独立安装即可使用，无需任务看板。
