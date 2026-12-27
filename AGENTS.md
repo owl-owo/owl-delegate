@@ -6,7 +6,8 @@
 | :--- | :--- |
 | `SKILL.md` | 单次委派入口和交接约定 |
 | `scripts/` | 模型发现、用户配置、路由与宿主命令适配 |
-| `README.md` | 安装说明和 v1 输入输出样例 |
+| `README.md` | 项目介绍和快速开始 |
+| `docs/guide.md` | 完整使用说明和 v1 输入输出样例 |
 | `pyproject.toml` 与 `uv.lock` | 开发环境与 pytest 配置 |
 | `tests/` | 自动化单元测试 |
 | `kanban/PLAN.md` & `kanban/BOARD.md` | 当前里程碑最新方案与任务看板 |
