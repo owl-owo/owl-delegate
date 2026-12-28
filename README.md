@@ -1,68 +1,81 @@
-# owl-delegate
+<p align="center">
+  <strong>简体中文</strong> · <a href="README.en.md" lang="en">English</a>
+</p>
 
-![owl-delegate：把任务交给已授权的 Claude Code、Codex 或 Antigravity，再回收结果](assets/readme/hero.svg)
+<p align="center">
+  <img src="assets/readme/hero.svg" width="100%" alt="owl-delegate 将指定范围的任务交给已授权的 Claude Code、Codex 或 Antigravity，再收回结果。">
+</p>
 
-**把一件边界清楚的事，交给合适的 Agent。**
+用 **owl-delegate** 把一项任务交给已授权的 **Claude Code、Codex 或 Antigravity**，在当前对话中查看结果、继续追问。支持 Agent Skill 和命令行两种用法，默认只读，无需任务看板。
 
-用自然语言提出委派，或从任务看板交接一张卡。owl-delegate 将任务发给已授权的 Claude Code、Codex 或 Antigravity，再把结果交还给你。独立安装即可使用，无需任务看板。
+> 请用 owl-delegate 让 Codex 只读检查 `pyproject.toml`。这个项目最低支持哪个 Python 版本？请引用配置原文。
 
-```mermaid
-flowchart LR
-    A[任务与授权范围] --> B[选择目标或难度]
-    B --> C[委派给 Agent]
-    C --> D[收回结果]
-    D --> E[调用方验收]
-```
-
-三端已用简单只读任务做过真实冒烟测试，覆盖结果返回和原会话续接。真实模型可用性取决于本机账号和配置。
+**Python 3.9**。依据是 [pyproject.toml](pyproject.toml) 中的 `requires-python = ">=3.9"`。
 
 ## 快速开始
 
-需要 Python 3.9 或更新版本，以及至少一个已安装并登录的宿主 CLI。以下命令适用于 macOS 和 Linux，在仓库根目录运行。
+在 macOS 或 Linux 上安装 Python 3.9+，并登录至少一个目标 CLI。在仓库根目录运行以下命令，配置当前终端。
 
 ```sh
-mkdir -p "$HOME/.local/bin"
-ln -s "$PWD/scripts/owl-delegate" "$HOME/.local/bin/owl-delegate"
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$PWD/scripts:$PATH"
 owl-delegate init
-owl-delegate route
 ```
 
-首次初始化会发现可见的候选并创建空路由表，已有配置会保留。让当前 Agent 根据发现结果协助填写，或按 `owl-delegate route --path` 显示的路径自行编辑。Claude Code 的模型需手填。
+`init` 会列出本机能发现的模型，首次运行时创建空路由表，保留已有配置。Claude Code 的模型 ID 需手动提供。
 
-使用 Skill 时，让宿主加载仓库根目录的 [SKILL.md](SKILL.md)。保留仓库及脚本的相对位置。
+**在对话中试用**　让当前 Agent 加载 [SKILL.md](SKILL.md)，再发送上面的示例，并附上可用的模型 ID。指定目标时无需填写路由表。也可以把 Codex 换成你已登录的其他 CLI。
 
-## 交给谁做
+<details>
+<summary><strong>在终端直接试一次</strong></summary>
 
-向当前 Agent 提出具体要求，例如：
+把 `your-model` 换成账号可用的 Codex 模型 ID。在仓库根目录运行，命令会将任务和指定文件的内容发给模型，可能消耗额度。
 
-> 请用 Claude Code 只读评审登录模块，列出问题和依据。
+```sh
+owl-delegate run --target codex/your-model <<EOF
+{
+  "version": 1,
+  "task": "最低支持哪个 Python 版本？请引用配置原文。",
+  "workspace": "$PWD",
+  "scope": ["pyproject.toml"],
+  "permission": "read-only",
+  "hosts": ["codex"]
+}
+EOF
+```
 
-主 Agent 整理任务目标、授权宿主、工作区和文件范围，再调用 owl-delegate。也可以由主 Agent 按任务难度查个人路由表。指定目标时只尝试该目标。
+返回的 JSON 中，`status` 为 `completed` 时查看 `result`，对照原文件核实答案。长期使用请参见[安装与卸载](docs/guide.md#安装与卸载)。
+
+</details>
+
+## 如何选择模型
+
+- **指定目标**　用 `--target` 指定一个宿主和模型，只尝试这一个目标。
+- **按难度选择**　用 `--tier` 选择 `low`、`medium` 或 `high`，按个人路由表中的顺序尝试已授权的候选。
+
+用 `owl-delegate route --path` 找到配置文件。将示例中的模型 ID 换成实际可用的 ID，保存后运行 `owl-delegate route` 核对顺序。
 
 ```yaml
 low:
-  - claude/your-small-model
-  - codex/your-light-model
+  - codex/your-model
+  - claude/your-model
 medium: []
-high:
-  - codex/your-large-model
+high: []
 ```
 
-将示例换成你实际可用的模型 ID。确认候选没有启动且不可用时，可以尝试下一项。宿主启动后遇到模型错误、超时或状态不明时，系统停止自动重派并交回调用方核实。
+路由表只决定顺序，每次委派都要明确授权。只有候选未获授权，或确认不可用且尚未启动，才会尝试下一项。宿主启动后遇到错误或超时，工具会停止自动重派。
 
-## 结果回来以后
+## 继续追问
 
-主 Agent 核对结果和实际改动。同一任务需要追问时，可以续接原会话，避免重复发送没有变化的文件。是否属于同一任务由发起委派的主 Agent 根据任务卡或用户对话判断，owl-delegate 校验续接信息和权限。
+> 继续刚才的会话。这个版本要求适用于项目本身，还是只适用于开发依赖？请说明依据。
 
-看板任务和直接要求都可以交给 owl-delegate。Rail 看板与 owl-delegate 的跨仓自动联动尚未完成验证，不能假定每张卡都会自动委派。
+发起委派的 Agent 负责核对结果和实际改动。任务、目标、工作区、文件范围和权限不变时，可以用返回的 `resume` 续接原会话，避免重发未变化的文件。需要独立评审时，请另开会话。
 
-[查看完整使用指南 →](docs/guide.md)　·　[查看 Skill 交接说明 →](SKILL.md)
+三个 CLI 均已通过[只读任务和原会话续接测试](docs/guide.md#真实宿主冒烟测试)。实际可用的模型取决于本机配置和账号权限。
 
 <details>
-<summary>命令行接口示例</summary>
+<summary>接入 CLI 时的 JSON 示例</summary>
 
-以下示例展示只读请求、成功返回和空路由返回。完整的调用方式、权限及续接说明见[使用指南](docs/guide.md#委派一次任务)。
+**只读请求** · 以评审示例文件 `a.txt` 为例。
 
 ```json
 {
@@ -75,6 +88,8 @@ high:
   "hosts": ["codex", "claude"]
 }
 ```
+
+**成功返回** · 保存 `resume` 供后续追问使用。
 
 ```json
 {
@@ -101,8 +116,12 @@ high:
 }
 ```
 
+**空档位** · 该档没有候选，未启动任何宿主。
+
 ```json
 {"version":1,"status":"unavailable","started":false,"stopped":true,"actual_model":null,"changed":[],"skipped":[],"error":"no eligible target"}
 ```
 
 </details>
+
+[完整使用指南](docs/guide.md) · [请求与返回示例](docs/guide.md#委派一次任务) · [Skill 交接说明](SKILL.md)
