@@ -284,7 +284,9 @@ make test
 - 查看发布 PR 的 Files changed。核对更新说明、项目版本、锁文件中的本包版本、CLI、安装脚本和发布清单。它们由工具同步。锁文件的选择器使用 Release Please TOML 解析器的 `name.value` 匹配包名。
 - 到 [Actions → Release](https://github.com/owl-owo/owl-delegate/actions/workflows/release.yml) 查看对应运行。确认 `check`、`prepare` 和该候选的 `candidate` 通过。检查失败时打开失败步骤，修复后重新验证。若创建 PR 被拒绝，检查仓库的 Actions 权限。
 
-**当前只准备 PR。** 工作流设置了 `skip-github-release: true`，请保留发布 PR 供评审。正式启用发布后，维护者决定何时合并发布 PR。合并进入 main 后，检查通过才会创建对应提交的标签和同名 Release。已有同名标签时先核对指向，避免覆盖。直接推标签不会触发这个工作流。
+**合并发布 PR 就是确认发版。** 合并前核对候选提交和测试结果。合并到 `main` 后，工作流再次运行测试。通过后 Release Please 创建版本标签和同名 [GitHub Release](https://github.com/owl-owo/owl-delegate/releases/latest)，GitHub 提供 ZIP 和 tar.gz 源码包。请核对 Latest、版本和下载内容。无需手动推标签。
+
+如果发布失败，先检查 Actions 日志和已有标签的指向。确认代码一致并解决错误后，重新运行失败的工作流。不要覆盖已有标签。
 
 ## 真实宿主冒烟测试
 
