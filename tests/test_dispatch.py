@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts/owl-delegate"
+SCRIPT = ROOT / "scripts/owl_delegate.py"
 TABLE = "low:\n  - agy/first\n  - codex/second\n  - claude/third\nmedium: []\nhigh: []\n"
 FAKE = """
 import json, os, sys, time
@@ -207,12 +207,12 @@ def test_independent_install(env):
     home = Path(env["HOME"])
     dest = home / "installed/scripts"
     dest.mkdir(parents=True)
-    for name in ("owl-delegate", "routes.py", "runners.py", "discovery.py"):
+    for name in ("owl_delegate.py", "routes.py", "runners.py", "discovery.py"):
         shutil.copy2(SCRIPT.parent / name, dest / name)
     tools = Path(env["PATH"])
     (tools / "python3").write_text(f'#!/bin/sh\nexec "{sys.executable}" -S -B "$@"\n')
     (tools / "python3").chmod(0o755)
-    (tools / "owl-delegate").symlink_to(dest / "owl-delegate")
+    (tools / "owl-delegate").symlink_to(dest / "owl_delegate.py")
     assert not any(shutil.which(tool, path=env["PATH"]) for tool in ("uv", "pytest", "rail"))
     assert not (home / "kanban").exists()
 

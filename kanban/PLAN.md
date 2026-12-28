@@ -1,5 +1,7 @@
 # owl-delegate 执行可靠性与测试环境改进
 
+> 历史任务卡保留当时的 `scripts/owl-delegate` 路径。当前入口为 `scripts/owl_delegate.py`。
+
 > 已批准。实施进度见 [BOARD.md](BOARD.md)。
 
 这轮让 owl-delegate 能可靠地回答三件事。结果属于哪次委派？现在能否安全写回？返工时哪些材料可以省掉？用户维护自己的模型顺序，Delegate 负责按授权交接和回收，调用方负责验收与决定下一步。
@@ -75,7 +77,7 @@ owl-delegate/
 ├── AGENTS.md、Makefile、pyproject.toml、uv.lock
 ├── README.md、SKILL.md
 ├── scripts/
-│   ├── owl-delegate    调度、快照、写回和续接
+│   ├── owl_delegate.py 调度、快照、写回和续接
 │   ├── discovery.py    初始化时发现模型，保持现状
 │   ├── routes.py       个人表和顺序校验
 │   └── runners.py      单次调用与三端结果核对

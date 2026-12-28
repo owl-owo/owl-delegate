@@ -8,7 +8,7 @@ import discovery
 import pytest
 import routes
 
-CLI = Path(__file__).resolve().parents[1] / "scripts/owl-delegate"
+CLI = Path(__file__).resolve().parents[1] / "scripts/owl_delegate.py"
 ORDERED = "high: []\nlow:\n  - claude/one\n  - agy/two\n  - codex/three\nmedium: []\n"
 
 

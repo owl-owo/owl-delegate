@@ -72,12 +72,16 @@ owl-delegate 不判断两段话在业务上是不是同一件事，也不独立�
 
 ```sh
 mkdir -p "$HOME/.local/bin"
-ln -s "$PWD/scripts/owl-delegate" "$HOME/.local/bin/owl-delegate"
+ln -s "$PWD/scripts/owl_delegate.py" "$HOME/.local/bin/owl-delegate"
 export PATH="$HOME/.local/bin:$PATH"
 owl-delegate route --path
 ```
 
 保留仓库与脚本的相对位置。使用 Skill 时让宿主加载本仓根目录的 `SKILL.md`。卸载时核实 `readlink "$HOME/.local/bin/owl-delegate"` 指向本仓，然后仅移除该链接，并从宿主移除相应 Skill。个人表和宿主会话保留。
+
+### 已有安装如何升级
+
+旧版命令链接可能指向 `scripts/owl-delegate`。更新仓库后，先用 `readlink "$HOME/.local/bin/owl-delegate"` 核对归属。如果它指向本仓库的旧入口，移除该链接，再按上面的安装命令创建新链接。不要覆盖归属不明的同名文件。个人路由表和宿主会话不需要修改。
 
 ## 配置
 

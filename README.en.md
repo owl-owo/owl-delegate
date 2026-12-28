@@ -14,10 +14,12 @@ Use **owl-delegate** to send one task to **Claude Code, Codex, or Antigravity** 
 
 ## Quick start
 
-On macOS or Linux, install Python 3.9+ and sign in to at least one supported CLI. From the repository root, run these commands to make `owl-delegate` available in your current shell.
+On macOS or Linux, install Python 3.9+ and sign in to at least one supported CLI. From the repository root, run these commands to install `owl-delegate`. If the command link already exists, check the [upgrade instructions](docs/guide.md#已有安装如何升级) first.
 
 ```sh
-export PATH="$PWD/scripts:$PATH"
+mkdir -p "$HOME/.local/bin"
+ln -s "$PWD/scripts/owl_delegate.py" "$HOME/.local/bin/owl-delegate"
+export PATH="$HOME/.local/bin:$PATH"
 owl-delegate init
 ```
 

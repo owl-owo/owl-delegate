@@ -14,10 +14,12 @@
 
 ## 快速开始
 
-在 macOS 或 Linux 上安装 Python 3.9+，并登录至少一个目标 CLI。在仓库根目录运行以下命令，配置当前终端。
+在 macOS 或 Linux 上安装 Python 3.9+，并登录至少一个目标 CLI。在仓库根目录运行以下命令。若命令链接已经存在，请先参照[升级说明](docs/guide.md#已有安装如何升级)检查。
 
 ```sh
-export PATH="$PWD/scripts:$PATH"
+mkdir -p "$HOME/.local/bin"
+ln -s "$PWD/scripts/owl_delegate.py" "$HOME/.local/bin/owl-delegate"
+export PATH="$HOME/.local/bin:$PATH"
 owl-delegate init
 ```
 

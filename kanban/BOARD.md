@@ -1,5 +1,7 @@
 # owl-delegate 任务看板
 
+> 历史任务卡保留当时的 `scripts/owl-delegate` 路径。当前入口为 `scripts/owl_delegate.py`。
+
 [本轮计划](PLAN.md) · DG-08 已完成三端真实冒烟，尚未提交。运行时无需看板。
 
 ### 三端真实冒烟（DG-08）

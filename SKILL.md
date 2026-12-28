@@ -9,7 +9,7 @@ description: "将一次范围清楚的任务交给已授权的 Claude Code、Cod
 
 ## 配置
 
-通过本机 `owl-delegate` 命令调用。未安装命令时可用本 Skill 目录下的 `scripts/owl-delegate`。查看配置用 `route` 或 `route --path`。初始化才运行 `init`，核对 JSON 中的 `created`、各端状态和可见 ID。
+通过本机 `owl-delegate` 命令调用。未安装命令时可用本 Skill 目录下的 `scripts/owl_delegate.py`。查看配置用 `route` 或 `route --path`。初始化才运行 `init`，核对 JSON 中的 `created`、各端状态和可见 ID。
 
 首次创建时按用户偏好和有依据的能力差异建议三档顺序。仅将可靠模型填入本次新建且仍为空的个人表，无法判断的档位留空。用户已有配置不覆盖。一个宿主不可见时保留其他候选。不得发送付费探测请求。普通委派信任符合格式的手填模型。仅在未获授权或确认宿主未启动时跳到下一项。宿主启动后遇到模型错误或额度不足就停止，不自动尝试同端或跨端备用模型。
 

@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 from uuid import uuid4
 
-CLI = Path(__file__).resolve().parents[1] / "scripts/owl-delegate"
+CLI = Path(__file__).resolve().parents[1] / "scripts/owl_delegate.py"
 HOSTS = ("codex", "claude", "agy")
 
 
