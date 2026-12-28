@@ -51,7 +51,7 @@ def test_user_isolation(tmp_path, monkeypatch):
         monkeypatch.setenv("HOME", str(tmp_path / user))
         path = routes.config_path()
         assert path == tmp_path / user / ".config/owl-delegate/routes.yaml"
-        assert routes.initialize(path)
+        assert routes.initialize(path, {}, pytest.fail)["created"]
         assert routes.load(path)["low"] == []
         path.write_text(ORDERED)
 
@@ -90,7 +90,10 @@ def test_independent_probes(monkeypatch):
             raise subprocess.TimeoutExpired(args, 8)
         assert args == ["codex", "debug", "models"]
         data = {
-            "models": [{"slug": "a", "visibility": "list"}, {"slug": "b", "visibility": "hide"}]
+            "models": [
+                {"slug": "a", "visibility": "list", "description": "Fast edits"},
+                {"slug": "b", "visibility": "hide"},
+            ]
         }
         return subprocess.CompletedProcess(args, 0, json.dumps(data))
 
@@ -99,6 +102,7 @@ def test_independent_probes(monkeypatch):
     assert found["claude"]["status"] == "manual"
     assert found["agy"]["status"] == "timeout"
     assert found["codex"]["models"] == ["a"]
+    assert found["codex"]["descriptions"] == {"a": "Fast edits"}
 
 
 def test_unsupported_catalog_does_not_block_other_host(monkeypatch):
@@ -110,4 +114,5 @@ def test_unsupported_catalog_does_not_block_other_host(monkeypatch):
     monkeypatch.setattr(subprocess, "run", probe)
     found = discovery.discover()
     assert found["agy"]["models"] == ["gemini-x"]
+    assert found["agy"]["descriptions"] == {"gemini-x": "(default)"}
     assert found["codex"]["status"] == "unavailable"

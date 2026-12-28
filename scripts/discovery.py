@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 
 
-def _catalog(host: str, binary: str, cwd: str) -> list[str]:
+def _catalog(host: str, binary: str, cwd: str) -> dict[str, str]:
     args = ["debug", "models"] if host == "codex" else ["models"]
     raw = subprocess.run(
         [binary, *args],
@@ -23,27 +23,27 @@ def _catalog(host: str, binary: str, cwd: str) -> list[str]:
     ).stdout
     if host == "codex":
         rows = json.loads(raw)["models"]
-        return [
-            row["slug"]
+        return {
+            row["slug"]: row["description"][:400] if isinstance(row.get("description"), str) else ""
             for row in rows
             if row.get("visibility") == "list" and isinstance(row.get("slug"), str)
-        ]
+        }
 
     # Only accept machine-like IDs, not localized headers, prices or display names.
-    models = []
+    models = {}
     for line in raw.splitlines():
         match = re.match(r"^\s*(?:[*•-]\s+)?([A-Za-z0-9]+[-.][\w.:-]+)(?:\s|$)", line)
         if match:
-            models.append(match[1])
+            models[match[1]] = line[match.end() :].strip()[:400]
     return models
 
 
 def discover() -> dict[str, dict]:
     found = {}
     with tempfile.TemporaryDirectory() as cwd:
-        for host in ("claude", "agy", "codex"):
+        for host in ("codex", "agy", "claude"):
             binary = shutil.which(host)
-            ids: list[str] = []
+            catalog: dict[str, str] = {}
             if not binary:
                 status = "not_installed"
             elif host == "claude":
@@ -51,8 +51,8 @@ def discover() -> dict[str, dict]:
                 status = "manual"
             else:
                 try:
-                    ids = list(dict.fromkeys(_catalog(host, binary, cwd)))
-                    status = "listed" if ids else "no_ids"
+                    catalog = _catalog(host, binary, cwd)
+                    status = "listed" if catalog else "no_ids"
                 except subprocess.TimeoutExpired:
                     status = "timeout"
                 except (
@@ -64,5 +64,7 @@ def discover() -> dict[str, dict]:
                     AttributeError,
                 ):
                     status = "unavailable"
-            found[host] = {"status": status, "models": ids}
+            found[host] = {"status": status, "models": list(catalog)}
+            if any(catalog.values()):
+                found[host]["descriptions"] = catalog
     return found

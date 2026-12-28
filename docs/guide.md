@@ -16,7 +16,7 @@ flowchart TD
     V --> E
     E --> F[owl-delegate 接收请求]
     F --> G{选择目标}
-    G -->|默认| D1[只尝试上次初始化找到的第一个模型]
+    G -->|默认| D1[只尝试配置中的默认模型]
     D1 --> J
     G -->|指定目标| H[只尝试指定宿主和模型]
     G -->|按难度| I[按个人路由表顺序尝试]
@@ -74,7 +74,7 @@ owl-delegate 不判断两段话在业务上是不是同一件事，也不独立�
 
 在 macOS 或 Linux 上准备 Python 3.9+，确保 PATH 中的程序来自可信目录。用 CC Switch 全局安装 `owl-owo/owl-delegate`，或通过其他工具将完整 Skill 放到下表中的目录。委派前登录至少一个宿主 CLI。
 
-从任意目录运行一次下面的命令。它下载并执行[main 分支的初始化脚本](https://github.com/owl-owo/owl-delegate/blob/main/init.sh)，只使用本机已经安装的 Skill。请先确认脚本来源和本地安装目录可信。
+首次安装或三档全空时，初始化会自动发起至多一次模型请求，可能消耗额度。可从任意目录运行下面的命令。它下载并执行[main 分支的初始化脚本](https://github.com/owl-owo/owl-delegate/blob/main/init.sh)，只使用本机已经安装的 Skill。请先确认脚本来源和本地安装目录可信。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/main/init.sh | sh
@@ -101,7 +101,7 @@ sh "$HOME/.cc-switch/skills/owl-delegate/init.sh"
 
 ### 如何确认初始化成功
 
-脚本会创建 `~/.local/bin/owl-delegate` 链接，并调用一次 `owl-delegate init`。输出 JSON 中的 `path` 是个人路由表路径，`created` 为 `false` 表示沿用已有配置。没有发现宿主也可以完成初始化。
+脚本会创建 `~/.local/bin/owl-delegate` 链接，并调用一次 `owl-delegate init`。输出 JSON 中的 `path` 是个人路由表路径，`created` 为 `false` 表示文件原先已经存在。查看 `routes` 确认分档，`warning` 会解释未分档或失败原因。没有发现宿主也可以完成初始化。
 
 如果 `~/.local/bin` 尚未加入 PATH，脚本会在下列启动文件中追加一行带 `# owl-delegate` 标记的配置，并提示打开新终端。重复运行不会重复追加。
 
@@ -124,9 +124,11 @@ owl-delegate run <<'EOF'
 EOF
 ```
 
-默认使用上次 `owl-delegate init` 发现的第一个模型。返回的 `target` 是所选模型，`result` 是回答。
+默认使用 `routes.yaml` 中的 `default`。返回的 `target` 是所选模型，`result` 是回答。
 
-`owl-delegate route` 显示默认模型和难度路由表。默认模型记录在路由表旁的 `default-model` 文件里。`init` 会刷新这个文件，找不到模型时清空旧值，保留手填路由表。`run` 不带选项时只尝试默认模型一次。
+`owl-delegate route` 显示默认模型和难度路由表。默认模型和三档候选都保存在 `routes.yaml`，普通 `run` 只尝试 `default` 一次。
+
+升级旧版后运行一次 `owl-delegate init`。旧 `default-model` 的值会迁入缺少默认值的配置，迁移成功后移除旧文件。若两处值冲突，以 YAML 为准，旧文件保留供核对。
 
 没有匹配的默认模型时，请登录后重新运行 `owl-delegate init`，或使用 `--target`。Claude Code 需要手动指定模型 ID。
 
@@ -142,13 +144,18 @@ EOF
 
 ## 配置
 
-1. `owl-delegate init` 探测本机 CLI，输出候选 JSON，并在首次运行创建三个空档。重复运行不会覆盖原表。Codex 使用 `debug models`，Antigravity 从 `models` 中提取可识别的模型 ID。Claude Code 仅标记安装状态，模型需手填。目录可见不保证账号有权限或额度。
-2. 按需要编辑 `owl-delegate route --path` 返回的文件。默认路径为 `~/.config/owl-delegate/routes.yaml`，支持绝对路径 `XDG_CONFIG_HOME`。Skill 可根据发现结果和用户偏好协助填写。
+1. `owl-delegate init` 读取本机模型目录，首次用第一个有效模型作为默认值。依次查找 Codex、Antigravity 的模型，Claude Code 需要手填模型 ID。列出模型不代表账号有调用额度。
+2. 按需要编辑 `owl-delegate route --path` 返回的文件。默认路径为 `~/.config/owl-delegate/routes.yaml`，支持绝对路径 `XDG_CONFIG_HOME`。已有默认值和分档顺序可直接手动调整。
 3. 用 `owl-delegate route` 查看路径和顺序。两条查询都不创建文件、不探测宿主、不调用模型。
 
-配置仅接受下面的 YAML 子集。把示例 ID 换成实际模型。三个档位各一次，列表项缩进两空格，空档使用 `[]`。同一档可多次使用同一宿主的不同模型。配置本身不授权。允许整行注释，行尾注释前需要空白。例如 `codex/manual # 首选` 有效，`codex/manual#备注` 会报告错误行号。普通委派信任手填的模型名，不再探测模型。
+**自动分档**仅在新建或三档全空时进行。CLI 在空目录中只读调用首个发现的候选一次，最多等待 120 秒，发送模型 ID、可用描述和分档要求。低档侧重速度与成本，中档兼顾能力，高档侧重复杂推理。没有可靠依据的档位可留空。程序校验候选是否来自本次目录及同档是否重复，不验证实际价格或性能。已有任一档非空时保留所有档位和顺序。
+
+如果没有候选，保留现有设置。Agent 超时或给出非法结果时不采用建议，保留默认模型，返回警告。三档仍为空时可重新运行 `init` 再试，也可手动填写。查询和日常委派不会重新分档。
+
+配置仅接受下面的 YAML 子集。`default` 是一个可选的宿主和模型组合。把示例 ID 换成实际模型。三个档位各一次，列表项缩进两空格，空档使用 `[]`。同一档可多次使用同一宿主的不同模型。配置本身不授权。允许整行注释，行尾注释前需要空白。例如 `codex/manual # 首选` 有效，`codex/manual#备注` 会报告错误行号。普通委派信任手填的模型名，不再探测模型。
 
 ```yaml
+default: codex/example-large
 low:
   - claude/example-small
   - agy/example-fast

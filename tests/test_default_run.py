@@ -21,6 +21,11 @@ def calls(tmp_path, monkeypatch):
             "codex": {"models": ["third", "fourth"]},
         },
     )
+    monkeypatch.setattr(
+        cli,
+        "suggest_routes",
+        lambda model, targets: {"low": [model], "medium": [model], "high": [model]},
+    )
     log = []
 
     def run(host, model, prompt, *, permission, cwd, session, timeout):
@@ -54,7 +59,7 @@ def delegate(monkeypatch, capsys, code=0):
 def test_default_uses_init_order_and_real_scope(calls, monkeypatch, capsys):
     path = cli.routes.config_path()
     path.parent.mkdir()
-    original = "low:\n  - claude/custom\nmedium: []\nhigh: []\n"
+    original = "default: agy/first\nlow:\n  - claude/custom\nmedium: []\nhigh: []\n"
     path.write_text(original)
     initialize(monkeypatch, capsys)
     assert not calls and path.read_text() == original
@@ -69,13 +74,13 @@ def test_default_uses_init_order_and_real_scope(calls, monkeypatch, capsys):
     assert len(calls) == 2
 
 
-def test_missing_and_stale_defaults(calls, monkeypatch, capsys):
+def test_missing_and_temporarily_undiscoverable_defaults(calls, monkeypatch, capsys):
     assert delegate(monkeypatch, capsys, 3)["started"] is False
     initialize(monkeypatch, capsys)
     assert cli.routes.default_target(cli.routes.config_path()) == "agy/first"
     monkeypatch.setattr(cli.discovery, "discover", lambda: {})
     initialize(monkeypatch, capsys)
-    assert delegate(monkeypatch, capsys, 3)["started"] is False
+    assert cli.routes.default_target(cli.routes.config_path()) == "agy/first"
     assert not calls
 
 
@@ -96,12 +101,12 @@ def test_default_refuses_recursion(calls, monkeypatch, capsys):
     assert delegate(monkeypatch, capsys, 2)["status"] == "invalid" and not calls
 
 
-def test_route_shows_saved_default_and_refresh(calls, monkeypatch, capsys):
+def test_route_shows_and_preserves_saved_default(calls, monkeypatch, capsys):
     initialize(monkeypatch, capsys)
     monkeypatch.setattr(sys, "argv", ["owl-delegate", "route"])
     assert cli.main() == 0
     assert "default: agy/first" in capsys.readouterr().out
     monkeypatch.setattr(cli.discovery, "discover", lambda: {"codex": {"models": ["new"]}})
     initialize(monkeypatch, capsys)
-    assert delegate(monkeypatch, capsys)["target"] == "codex/new"
+    assert delegate(monkeypatch, capsys)["target"] == "agy/first"
     assert len(calls) == 1

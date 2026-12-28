@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 TIERS = ("low", "medium", "high")
@@ -33,6 +34,14 @@ def parse(text: str) -> dict[str, list[str]]:
     for number, raw in enumerate(lines, 1):
         line = re.sub(r"(?<!\S)#.*$", "", raw).rstrip()
         if not line:
+            continue
+        if line.startswith("default: "):
+            if "default" in table or (current and not table[current]):
+                raise ValueError(f"line {number}: unexpected default")
+            value = line.split(" ", 1)[1].strip()
+            split_target(value)
+            table["default"] = [value]
+            current = None
             continue
         heading = re.fullmatch(r"(low|medium|high): *(\[\])?", line)
         if heading:
@@ -71,19 +80,12 @@ def load(path: Path) -> dict[str, list[str]]:
         raise ValueError(f"{path}: {exc}") from exc
 
 
-def initialize(path: Path) -> bool:
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    try:
-        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    except FileExistsError:
-        load(path)
-        return False
-    with os.fdopen(fd, "w", encoding="utf-8") as stream:
-        stream.write(EMPTY)
-    return True
+def default_target(path: Path) -> str | None:
+    return load(path).get("default", [None])[0]
 
 
-def first_target(candidates: dict) -> str | None:
+def available(candidates: dict) -> dict[str, str]:
+    targets = {}
     for host, catalog in candidates.items():
         for model in catalog["models"]:
             target = f"{host}/{model}"
@@ -91,24 +93,78 @@ def first_target(candidates: dict) -> str | None:
                 split_target(target)
             except ValueError:
                 continue
-            return target
-    return None
+            targets[target] = catalog.get("descriptions", {}).get(model, "")
+    return targets
 
 
-def save_default(path: Path, candidates: dict) -> str | None:
-    target = first_target(candidates)
-    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
-        pending = Path(folder) / "default-model"
-        pending.write_text(target or "", encoding="utf-8")
-        pending.replace(path.with_name("default-model"))
-    return target
+def validate(choices: object, targets: dict) -> dict[str, list[str]]:
+    if not isinstance(choices, dict) or set(choices) != set(TIERS):
+        raise ValueError("expected low, medium and high")
+    for tier, items in choices.items():
+        if not isinstance(items, list) or any(
+            not isinstance(item, str) or item not in targets for item in items
+        ):
+            raise ValueError(f"invalid or undiscovered target in {tier}")
+        if len(items) != len(set(items)):
+            raise ValueError(f"duplicate target in {tier}")
+    if not any(choices.values()):
+        raise ValueError("agent returned three empty tiers")
+    return choices
 
 
-def default_target(path: Path) -> str | None:
-    try:
-        target = path.with_name("default-model").read_text(encoding="utf-8").strip()
-    except FileNotFoundError:
-        return None
-    if target:
-        split_target(target)
-    return target or None
+def render(choices: dict) -> str:
+    lines = []
+    for tier in TIERS:
+        lines.append(f"{tier}:" if choices[tier] else f"{tier}: []")
+        lines.extend(f"  - {item}" for item in choices[tier])
+    return "\n".join(lines) + "\n"
+
+
+def initialize(path: Path, targets: dict, suggest: Callable) -> dict:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    original = path.read_text(encoding="utf-8") if path.exists() else None
+    text = EMPTY if original is None else original
+    table = parse(text)
+    legacy = path.with_name("default-model")
+    old = legacy.read_text(encoding="utf-8").strip() if legacy.is_file() else ""
+    planner = next(iter(targets), None)
+    default = table.get("default", [None])[0] or old or planner
+    warning = None
+    generated = False
+    if not any(table[tier] for tier in TIERS):
+        if planner:
+            try:
+                choices = validate(suggest(planner, targets), targets)
+            except (ValueError, OSError, RecursionError) as exc:
+                warning = f"route generation failed: {exc}"
+            else:
+                text = render(choices)
+                generated = True
+                if missing := [tier for tier in TIERS if not choices[tier]]:
+                    warning = "unassigned tiers: " + ", ".join(missing)
+        else:
+            warning = "no models discovered; sign in or configure routes manually"
+    if default and (generated or "default" not in table):
+        split_target(default)
+        text = f"default: {default}\n" + text
+    final = parse(text)
+    if text != original:
+        with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+            pending = Path(folder) / path.name
+            pending.write_text(text, encoding="utf-8")
+            pending.chmod(0o600)
+            if original is None:
+                os.link(pending, path)
+            else:
+                if path.is_symlink() or path.read_text(encoding="utf-8") != original:
+                    raise ValueError("routes.yaml changed during initialization")
+                pending.replace(path)
+    if legacy.is_file() and not legacy.is_symlink() and (not old or old == default):
+        legacy.unlink()
+    return {
+        "path": str(path),
+        "created": original is None,
+        "default": default,
+        "routes": {tier: final[tier] for tier in TIERS},
+        "warning": warning,
+    }

@@ -20,7 +20,7 @@ On macOS or Linux, install Python 3.9+ and use CC Switch to install `owl-owo/owl
 curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/main/init.sh | sh
 ```
 
-The script registers the command and creates an empty routing table. Existing routes are preserved. If PATH changed, open a new terminal. [Other install locations and offline setup](docs/guide.md#安装与卸载) (Chinese)
+On first setup or when all three tiers are empty, the first model found (Codex, then Antigravity) suggests routes in one request that may use credits. Existing routes are preserved. If PATH changed, open a new terminal. [Other install locations and offline setup](docs/guide.md#安装与卸载) (Chinese)
 
 ## Try it in the terminal
 
@@ -35,7 +35,7 @@ owl-delegate run <<'EOF'
 EOF
 ```
 
-Look for the selected model in `target` and the answer in `result`. By default, this request uses the first model found by the last `owl-delegate init`.
+Look for the selected model in `target` and the answer in `result`. This request uses `default` in `routes.yaml`.
 
 ## Choose a model
 

@@ -20,7 +20,7 @@
 curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/main/init.sh | sh
 ```
 
-脚本会注册命令并创建空路由表，保留已有配置。若提示 PATH 已更新，请打开新终端。[其他安装目录与离线用法](docs/guide.md#安装与卸载)
+首次初始化或三档全空时，脚本会请首个发现的模型分配路由（先查 Codex，再查 Antigravity），可能消耗一次调用额度。已有分档会保留。若提示 PATH 已更新，请打开新终端。[其他安装目录与离线用法](docs/guide.md#安装与卸载)
 
 ## 在终端直接试一次
 
@@ -35,7 +35,7 @@ owl-delegate run <<'EOF'
 EOF
 ```
 
-默认使用上次 `owl-delegate init` 发现的第一个模型。返回的 `target` 是所选模型，`result` 是回答。
+默认使用 `routes.yaml` 中的 `default`。返回的 `target` 是所选模型，`result` 是回答。
 
 ## 如何选择模型
 
