@@ -28,11 +28,16 @@ def request() -> dict:
     if len(raw) > LIMIT:
         raise ValueError("request too large")
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=runners.unique_object)
-    if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
+    if not isinstance(data, dict):
         raise ValueError("expected a v1 JSON object")
-    fields = {"version", "task", "task_id", "workspace", "scope", "permission", "hosts", "resume"}
-    if set(data) - fields:
-        raise ValueError("unknown request field")
+    version = data.setdefault("version", 1)
+    if type(version) is not int or version != 1:
+        raise ValueError("expected a v1 JSON object")
+    fields = {"version", "task", "task_id", "workspace", "scope", "permission", "resume"}
+    if unknown := set(data) - fields:
+        raise ValueError(f"unknown request field: {min(unknown)}")
+    if "workspace" not in data:
+        data["workspace"] = str(Path.cwd())
     data.setdefault("permission", "read-only")
     data.setdefault("task_id", str(uuid4()))
     for field in ("task", "task_id", "workspace"):
@@ -47,12 +52,9 @@ def request() -> dict:
     data["workspace"] = str(root)
     if data["permission"] not in ("read-only", "write"):
         raise ValueError("invalid permission")
-    for name in ("scope", "hosts"):
-        values = data.get(name)
-        if not isinstance(values, list) or not all(isinstance(v, str) and v for v in values):
-            raise ValueError(f"expected explicit {name} list")
-    if not data["hosts"] or not set(data["hosts"]).issubset(routes.HOSTS):
-        raise ValueError("invalid authorized hosts")
+    scope = data.get("scope")
+    if not isinstance(scope, list) or not all(isinstance(v, str) and v for v in scope):
+        raise ValueError("expected explicit scope list")
     if len(data["scope"]) > MAX_FILES or len(set(data["scope"])) != len(data["scope"]):
         raise ValueError("too many or duplicate scope entries")
     return data
@@ -220,11 +222,17 @@ def dispatch(args: argparse.Namespace) -> dict:
     if args.target is not None:
         routes.split_target(args.target)
         candidates = [args.target]
-    else:
+    elif args.tier is not None:
         candidates = routes.load(routes.config_path())[args.tier]
-    if not any(routes.split_target(t)[0] in data["hosts"] for t in candidates):
-        skipped = [{"target": t, "reason": "unauthorized host"} for t in candidates]
-        return runners.outcome("unavailable", skipped=skipped, error="no eligible target")
+    else:
+        target = routes.default_target(routes.config_path())
+        if target is None:
+            return runners.outcome(
+                "unavailable", skipped=[], error="no default model; run init or use --target"
+            )
+        candidates = [target]
+    if not candidates:
+        return runners.outcome("unavailable", skipped=[], error="no eligible target")
 
     # Keep the inode stable across processes. Closing the fd releases the lock.
     key = hashlib.sha256(json.dumps([data["workspace"], data["task_id"]]).encode()).hexdigest()
@@ -250,15 +258,10 @@ def _dispatch_locked(data, context, candidates, session, cwd, timeout):
     if legacy:
         cwd = cwd.parent / "empty"
     attempts = []
-    payload = None
+    files = snapshot(root, data["scope"], write)
+    payload = make_prompt(data, files, write)
     for target in candidates:
         host, model = routes.split_target(target)
-        if host not in data["hosts"]:
-            attempts.append({"target": target, "reason": "unauthorized host"})
-            continue
-        if payload is None:
-            files = snapshot(root, data["scope"], write)
-            payload = make_prompt(data, files, write)
         answer = runners.run_once(
             host,
             model,
@@ -314,9 +317,11 @@ def main() -> int:
     )
     route.add_argument("--path", action="store_true")
     turn = commands.add_parser(
-        "run", help="delegate one v1 JSON request from stdin", allow_abbrev=False
+        "run",
+        help="delegate a JSON task (default: first model from init)",
+        allow_abbrev=False,
     )
-    choice = turn.add_mutually_exclusive_group(required=True)
+    choice = turn.add_mutually_exclusive_group()
     choice.add_argument("--target", metavar="HOST/MODEL")
     choice.add_argument("--tier", choices=routes.TIERS)
     turn.add_argument("--timeout", type=seconds, default=300, metavar="SECONDS")
@@ -328,12 +333,18 @@ def main() -> int:
         if args.command == "init":
             candidates = discovery.discover()
             created = routes.initialize(path)
-            print(json.dumps({"path": str(path), "created": created, "hosts": candidates}))
+            default = routes.save_default(path, candidates)
+            print(
+                json.dumps(
+                    {"path": str(path), "created": created, "default": default, "hosts": candidates}
+                )
+            )
         elif args.path:
             print(path)
         else:
             table = routes.load(path)
             print(f"{path}" + ("" if path.exists() else " (not initialized)"))
+            print(f"default: {routes.default_target(path) or '[]'}")
             for tier in routes.TIERS:
                 print(f"{tier}: " + (" -> ".join(table[tier]) or "[]"))
     except (ValueError, OSError) as exc:

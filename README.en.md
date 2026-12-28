@@ -14,58 +14,44 @@ Use **owl-delegate** to send one task to **Claude Code, Codex, or Antigravity** 
 
 ## Quick start
 
-On macOS or Linux, install Python 3.9+ and use CC Switch to install `owl-owo/owl-delegate` globally. If NPX or curl already placed the skill in a [supported directory](docs/guide.md#安装与卸载), you can go straight to initialization.
-
-**On first use**, run this command from any directory. It downloads and runs a pinned version of [init.sh](init.sh) against your local copy of the skill.
+On macOS or Linux, install Python 3.9+ and use CC Switch to install `owl-owo/owl-delegate` globally. Run this once from any directory.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/5c7e7834b495c5e047cf02116f4fcc969abab23d/init.sh | sh
+curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/main/init.sh | sh
 ```
 
-The script registers `owl-delegate`, lists discoverable models, and creates an empty routing table on first use. If it reports a Bash or Zsh PATH update, open a new terminal. Run `owl-delegate init` to refresh the model list later. Your routes are preserved.
+The script registers the command and creates an empty routing table. Existing routes are preserved. If PATH changed, open a new terminal. [Other install locations and offline setup](docs/guide.md#安装与卸载) (Chinese)
 
-Sign in to at least one target CLI before delegating. Supply Claude Code model IDs manually. [Offline setup, upgrades, and removal](docs/guide.md#安装与卸载) (Chinese)
+## Try it in the terminal
 
-**In a conversation**, have your agent load [SKILL.md](SKILL.md) and try the prompt above with a model ID you can use. Naming a target lets you skip route setup. If you use a different CLI, replace Codex with its name.
-
-<details>
-<summary><strong>Try it directly in the terminal</strong></summary>
-
-Replace `your-model` with a Codex model ID available to your account. Run this in a project whose `pyproject.toml` you can share. It sends the task and the specified file contents to the model and may use paid credits.
+Run this from the project root. This read-only request sends `pyproject.toml` to the default model and may use credits.
 
 ```sh
-owl-delegate run --target codex/your-model <<EOF
+owl-delegate run <<'EOF'
 {
-  "version": 1,
   "task": "What is the minimum Python version? Quote the setting.",
-  "workspace": "$PWD",
-  "scope": ["pyproject.toml"],
-  "permission": "read-only",
-  "hosts": ["codex"]
+  "scope": ["pyproject.toml"]
 }
 EOF
 ```
 
-When the JSON response has `status` set to `completed`, check `result` against the original file.
-
-</details>
+Look for the selected model in `target` and the answer in `result`. By default, this request uses the first model found by the last `owl-delegate init`.
 
 ## Choose a model
 
-- **Direct target** — Use `--target` to try exactly one host and model.
-- **By difficulty** — Use `--tier` with `low`, `medium`, or `high` to try authorized candidates in the order you set.
+Show the default model, routes by difficulty, and configuration file path.
 
-Find the configuration file with `owl-delegate route --path`. Replace the example model IDs with ones you can use, save the file, and run `owl-delegate route` to check the order.
-
-```yaml
-low:
-  - codex/your-model
-  - claude/your-model
-medium: []
-high: []
+```sh
+owl-delegate route
 ```
 
-Each task needs its own authorization. The CLI tries the next candidate only if the current one lacks authorization or is unavailable and has not started. After launch, errors and timeouts stop automatic retries.
+To override the default, choose one option and replace the bracketed value.
+
+```text
+owl-delegate run (--target [host/model] | --tier [low|medium|high]) < request.json
+```
+
+`--target` selects a model directly. `--tier` looks up a difficulty level in your routes. [Configure routes](docs/guide.md#配置) · [Sample request.json](docs/guide.md#委派一次任务) (Chinese)
 
 ## Ask a follow-up
 
@@ -87,8 +73,7 @@ All three CLIs passed a [read-only task and session resume check](docs/guide.md#
   "task": "Review a.txt for ambiguous wording. Identify unclear sentences and explain why.",
   "workspace": "/absolute/project",
   "scope": ["a.txt"],
-  "permission": "read-only",
-  "hosts": ["codex", "claude"]
+  "permission": "read-only"
 }
 ```
 

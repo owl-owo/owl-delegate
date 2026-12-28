@@ -65,7 +65,6 @@ def job(env, **fields):
         "version": 1,
         "task": "review",
         "workspace": str(Path(env["FILE"]).parent),
-        "hosts": ["codex", "claude", "agy"],
         "scope": ["a.txt"],
         "task_id": "test",
     }
@@ -106,10 +105,10 @@ def test_order_and_explicit_target(env):
     assert [c[0] for c in calls(env)] == ["codex", "claude"]
 
 
-def test_empty_denied_and_exhausted(env):
+def test_empty_legacy_and_exhausted(env):
     assert invoke(env, job(env), "--tier", "medium", code=3)["started"] is False
-    assert invoke(env, job(env, hosts=["agy"]), code=3)["started"] is False
-    assert invoke(env, job(env, hosts=["agy"]), "--target", "codex/x", code=3)["started"] is False
+    assert invoke(env, job(env, hosts=["agy"]), code=2)["started"] is False
+    assert invoke(env, job(env, hosts=["agy"]), "--target", "codex/x", code=2)["started"] is False
     assert invoke(env, job(env), "--target", "agy/missing", code=3)["started"] is False
     assert not calls(env)
 
@@ -244,3 +243,23 @@ def test_readme_contract_round_trip(env):
     assert reply["status"] == expected["status"] and reply["target"] == expected["target"]
     assert invoke(env, request, "--tier", "medium", code=3) == empty
     assert len(calls(env)) == 1
+
+
+@pytest.mark.parametrize("options", [("--target", "codex/second"), ("--tier", "low")])
+def test_minimal_explicit_routes(env, options):
+    data = {"task": "Review", "scope": ["work/a.txt"]}
+    reply = invoke(env, data, *options)
+    assert reply["target"] == "codex/second"
+    assert reply["resume"]["workspace"] == str(Path(env["HOME"]).resolve())
+    assert reply["resume"]["permission"] == "read-only"
+    assert reply["resume"]["task_id"] != invoke(env, data, *options)["resume"]["task_id"]
+    assert "original" in calls(env)[0][2]
+
+
+@pytest.mark.parametrize(
+    "data",
+    [{}, {"task": "review"}, {"scope": []}, {"task": "review", "scope": [], "hosts": ["codex"]}],
+)
+def test_missing_fields_and_removed_filter_stop_before_dispatch(env, data):
+    assert invoke(env, data, code=2)["started"] is False
+    assert not calls(env)

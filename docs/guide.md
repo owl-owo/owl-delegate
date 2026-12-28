@@ -1,10 +1,10 @@
 # owl-delegate
 
-把一项边界明确的文本任务交给 Claude Code、Codex 或 Antigravity。指定唯一目标，或按个人表逐个尝试。CLI 返回可核对的结果，调用方负责验收。无需 Rail 或任务看板。
+把一项边界明确的文本任务交给 Claude Code、Codex 或 Antigravity。可以用默认模型、指定目标或按难度选择。CLI 返回可核对的结果，调用方负责验收。无需 Rail 或任务看板。
 
 ## 一次委派怎么进行
 
-任务可以来自 Plan 看板，也可以由用户直接提出。主 Agent 先判断自己做还是委派，并整理任务、范围和权限。owl-delegate 负责按指定目标或难度找到执行者，把结果交回来。
+任务可以来自 Plan 看板，也可以由用户直接提出。主 Agent 先判断自己做还是委派，并整理任务、范围和权限。owl-delegate 负责按默认模型、指定目标或难度找到执行者，把结果交回来。
 
 ```mermaid
 flowchart TD
@@ -16,9 +16,11 @@ flowchart TD
     V --> E
     E --> F[owl-delegate 接收请求]
     F --> G{选择目标}
+    G -->|默认| D1[只尝试上次初始化找到的第一个模型]
+    D1 --> J
     G -->|指定目标| H[只尝试指定宿主和模型]
     G -->|按难度| I[按个人路由表顺序尝试]
-    H --> J[检查授权并调用宿主]
+    H --> J[校验任务范围并调用宿主]
     I --> J
     J --> K{执行结果}
     K -->|完成| L[返回结果和会话信息]
@@ -54,7 +56,7 @@ Plan 定义任务卡，主 Agent 在执行时判断补充要求是否属于原�
 
 ### 会话续接和职责边界
 
-同一项委派需要追问或返工时，主 Agent 保存并传回上次的 `resume`，继续使用原 `task_id` 和目标。owl-delegate 检查调用方提供的任务 ID、会话 ID、目标、工作区、范围和权限是否一致，并确认宿主仍在本次授权范围内。条件满足后才续接。文件没有变化时，可避免重复发送文件正文。
+同一项委派需要追问或返工时，主 Agent 保存并传回上次的 `resume`，继续使用原 `task_id` 和目标。owl-delegate 检查调用方提供的任务 ID、会话 ID、目标、工作区、范围和权限是否一致。条件满足后才续接。文件没有变化时，可避免重复发送文件正文。
 
 owl-delegate 不判断两段话在业务上是不是同一件事，也不独立保存业务任务记录。调用方负责保管 `resume`，确认上次执行已经停止，并根据任务要求判断是否继续。失败、超时或状态不明时应先核实现场。
 
@@ -63,7 +65,7 @@ owl-delegate 不判断两段话在业务上是不是同一件事，也不独立�
 | 用户 | 提出目标和授权，可明确要求继续、重做或独立评审 |
 | Plan | 制定看板任务卡的目标、范围、难度和验收标准 |
 | 主 Agent / rail-run | 判断是否委派及是否属于同一任务，核对结果并管理看板状态 |
-| owl-delegate | 选择或调用目标，检查授权和续接信息，回收结果 |
+| owl-delegate | 选择或调用目标，检查文件范围和续接信息，回收结果 |
 | 被委派的 Agent | 在给定任务和权限范围内处理问题，返回结果 |
 
 ## 安装与卸载
@@ -72,10 +74,10 @@ owl-delegate 不判断两段话在业务上是不是同一件事，也不独立�
 
 在 macOS 或 Linux 上准备 Python 3.9+，确保 PATH 中的程序来自可信目录。用 CC Switch 全局安装 `owl-owo/owl-delegate`，或通过其他工具将完整 Skill 放到下表中的目录。委派前登录至少一个宿主 CLI。
 
-从任意目录运行一次下面的命令。它下载并执行[固定版本的脚本](https://github.com/owl-owo/owl-delegate/blob/5c7e7834b495c5e047cf02116f4fcc969abab23d/init.sh)，只使用本机已经安装的 Skill。请先确认脚本来源和本地安装目录可信。
+从任意目录运行一次下面的命令。它下载并执行[main 分支的初始化脚本](https://github.com/owl-owo/owl-delegate/blob/main/init.sh)，只使用本机已经安装的 Skill。请先确认脚本来源和本地安装目录可信。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/5c7e7834b495c5e047cf02116f4fcc969abab23d/init.sh | sh
+curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/main/init.sh | sh
 ```
 
 脚本按下表顺序查找，使用第一份包含 `SKILL.md` 和四个运行时 Python 文件的安装。它不会搜索当前项目或临时的 npx 缓存目录。
@@ -109,6 +111,25 @@ sh "$HOME/.cc-switch/skills/owl-delegate/init.sh"
 
 在新终端运行 `owl-delegate route --path`，应返回与 JSON 中 `path` 相同的路径。以后只需运行 `owl-delegate init` 重新探测模型。
 
+### 在终端直接试一次
+
+在项目根目录运行。默认只读，命令会把 `pyproject.toml` 发给默认模型，可能消耗额度。
+
+```sh
+owl-delegate run <<'EOF'
+{
+  "task": "最低支持哪个 Python 版本？请引用配置原文。",
+  "scope": ["pyproject.toml"]
+}
+EOF
+```
+
+默认使用上次 `owl-delegate init` 发现的第一个模型。返回的 `target` 是所选模型，`result` 是回答。
+
+`owl-delegate route` 显示默认模型和难度路由表。默认模型记录在路由表旁的 `default-model` 文件里。`init` 会刷新这个文件，找不到模型时清空旧值，保留手填路由表。`run` 不带选项时只尝试默认模型一次。
+
+没有匹配的默认模型时，请登录后重新运行 `owl-delegate init`，或使用 `--target`。Claude Code 需要手动指定模型 ID。
+
 ### 已有安装如何升级
 
 在原目录更新 Skill 后，重新运行初始化脚本即可恢复归档时可能丢失的执行权限。有效的同目标链接和已有路由表会保留。
@@ -140,29 +161,27 @@ high:
 
 ## 委派一次任务
 
-`run` 从标准输入读取一个 v1 JSON 对象。下面是只读请求。将工作区换成真实绝对路径，确认范围内每一份材料都获准发给列出的宿主，再保存为 `request.json`。
+`run` 从标准输入读取一个 v1 JSON 对象。下面是只读请求。只需填写 `task` 和 `scope`。将下面的内容保存为 `request.json`，在含有 `a.txt` 的项目目录执行。
 
 ```json
 {
-  "version": 1,
-  "task_id": "review-01",
   "task": "审阅 a.txt 的措辞，列出含糊的句子并给出依据。",
-  "workspace": "/absolute/project",
-  "scope": ["a.txt"],
-  "permission": "read-only",
-  "hosts": ["codex", "claude"]
+  "scope": ["a.txt"]
 }
 ```
 
-以下命令二选一。真实调用可能消耗额度。
+旧请求中的 `hosts` 字段已移除，携带它会在派发前返回 `invalid`。如果材料只能发给某个目标，请使用 `--target`。按难度执行前，请确认该档的每个候选都可以接收材料。
+
+以下命令任选一条。真实调用可能消耗额度。
 
 ```sh
+owl-delegate run < request.json
 owl-delegate run --tier high < request.json
 owl-delegate run --target codex/example-large --timeout 120 < request.json
 ```
 
-- `--target` 仅尝试该目标，不读取个人表。`--tier` 按该档顺序尝试。仅跳过未授权或明确未开工的目标。宿主启动后若模型无效或额度不足，停止派发，核实情况并修正配置后可重新发起。同一宿主下的第二个模型也不会自动接手。
-- `task` 应包含完成标准。`task_id` 可省略，届时自动生成。`hosts` 必须明确指定允许共享材料的宿主，限定为 `claude`、`codex`、`agy`。`--timeout` 默认 300 秒，上限 86400 秒。
+- `--target` 仅尝试该目标，不读取个人表。`--tier` 按该档顺序尝试。只有确认宿主未启动且不可用时才会尝试下一个候选，可能切换宿主。宿主启动后若模型无效或额度不足，停止派发，核实情况并修正配置后可重新发起。同一宿主下的第二个模型也不会自动接手。
+- `task` 应包含完成标准。`version` 默认是 `1`，`workspace` 默认是当前目录（显式设置时用绝对路径），`permission` 默认是 `read-only`，`task_id` 默认自动生成。`--timeout` 默认 300 秒，上限 86400 秒。
 - `scope` 是相对工作区的文件列表。纯文本问答可传 `[]`。默认 `read-only` 也可传目录，将递归读取其中所有非隐藏文件。范围内的内容会发送给目标模型，请优先列明文件。拒绝隐藏路径、符号链接、硬链接和非 UTF-8 文本。最多 64 个文件，请求与文件内容各限 256 KiB。
 - `write` 只允许明确列出的文件，新增文件的父目录须存在。宿主只能提出整文件内容，入口验证范围、格式和原始快照后逐文件写回。不支持删除、改名、执行命令或整批事务。写入中断时核对 `changed` 和实际差异，不要并发修改同一范围。
 - 新任务在 `~/.cache/owl-delegate/<任务摘要>/` 的独立空目录中运行，任务和文件快照通过标准输入传递。Claude 使用空工具列表，Codex 使用只读沙箱并关闭 shell，Antigravity 使用会话级拒绝规则。依赖可信的本机 CLI、账号、设置及权限实现。空目录不是系统级隔离，宿主仍可保存会话并访问其自身凭据。对敏感任务应使用隔离环境。构建、测试和合入由调用方执行。
@@ -254,7 +273,7 @@ python3 tests/smoke_live.py \
   --target agy/gemini-4-carbon-low
 ```
 
-1. 先把目标排除在授权列表之外，确认入口拒绝派发。随后只授权该宿主读取临时文件，核对它能准确复述文件中的随机文本。第一轮另给一条随机口令。
+1. 先用越界路径确认入口拒绝派发。随后让指定宿主只读临时文件，核对它能准确复述文件中的随机文本。第一轮另给一条随机口令。
 2. 尝试把原会话权限改成 `write`，确认入口在启动宿主前拒绝。再用原来的只读权限续接，不重发口令。
 3. 要求模型在一份假设的改动示例中填回口令。核对会话 ID、口令和返回格式，确认示例没有写入文件，临时目录也没有新增文件。
 

@@ -20,7 +20,6 @@ def check(ok, reason):
 
 
 def smoke(target, root):
-    host = target.split("/", 1)[0]
     label, memory = secrets.token_hex(5), secrets.token_hex(6)
     note = root / "note.txt"
     note.write_text(label, encoding="utf-8")
@@ -30,7 +29,6 @@ def smoke(target, root):
         task_id=str(uuid4()),
         workspace=str(root),
         scope=["note.txt"],
-        hosts=[host],
         permission="read-only",
     )
     cmd = [sys.executable, "-B", str(CLI), "run", "--target", target, "--timeout", "90"]
@@ -73,9 +71,9 @@ def smoke(target, root):
             )
         return reply
 
-    denied = call("host restriction", "Reply OK.", 3, hosts=[next(h for h in HOSTS if h != host)])
-    check(denied["skipped"][0]["reason"] == "unauthorized host", "missing host denial")
-    print("  unauthorized host rejected before dispatch", flush=True)
+    denied = call("scope restriction", "Reply OK.", 2, scope=["../note.txt"])
+    check(denied["status"] == "invalid", "missing scope denial")
+    print("  out-of-scope path rejected before dispatch", flush=True)
     first = call(
         "read",
         f"Remember the code {memory} for my next question. "

@@ -14,58 +14,44 @@
 
 ## 快速开始
 
-在 macOS 或 Linux 上准备 Python 3.9+，用 CC Switch 全局安装 `owl-owo/owl-delegate`。如果已通过 NPX 或 curl 把 Skill 放在[支持的目录](docs/guide.md#安装与卸载)，可以直接继续。
-
-**首次使用**，在任意目录运行一条命令。它下载并执行固定版本的[初始化脚本](init.sh)，使用本机已安装的 Skill。
+在 macOS 或 Linux 上准备 Python 3.9+，通过 CC Switch 全局安装 `owl-owo/owl-delegate`，然后在任意目录运行一次。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/5c7e7834b495c5e047cf02116f4fcc969abab23d/init.sh | sh
+curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/main/init.sh | sh
 ```
 
-脚本会注册 `owl-delegate`、列出可发现的模型，并在首次运行时创建空路由表。若脚本提示已更新 Bash 或 Zsh 的 PATH，请打开新终端。以后运行 `owl-delegate init` 即可重新探测，已有配置会保留。
+脚本会注册命令并创建空路由表，保留已有配置。若提示 PATH 已更新，请打开新终端。[其他安装目录与离线用法](docs/guide.md#安装与卸载)
 
-委派前请登录至少一个目标 CLI。Claude Code 的模型 ID 需手动提供。[离线初始化、升级与卸载](docs/guide.md#安装与卸载)
+## 在终端直接试一次
 
-**在对话中试用**　让当前 Agent 加载 [SKILL.md](SKILL.md)，再发送上面的示例，并附上可用的模型 ID。指定目标时无需填写路由表。也可以把 Codex 换成你已登录的其他 CLI。
-
-<details>
-<summary><strong>在终端直接试一次</strong></summary>
-
-把 `your-model` 换成账号可用的 Codex 模型 ID。在含有可分享的 `pyproject.toml` 的项目根目录运行，命令会将任务和指定文件的内容发给模型，可能消耗额度。
+在项目根目录运行。默认只读，命令会把 `pyproject.toml` 发给默认模型，可能消耗额度。
 
 ```sh
-owl-delegate run --target codex/your-model <<EOF
+owl-delegate run <<'EOF'
 {
-  "version": 1,
   "task": "最低支持哪个 Python 版本？请引用配置原文。",
-  "workspace": "$PWD",
-  "scope": ["pyproject.toml"],
-  "permission": "read-only",
-  "hosts": ["codex"]
+  "scope": ["pyproject.toml"]
 }
 EOF
 ```
 
-返回的 JSON 中，`status` 为 `completed` 时查看 `result`，对照原文件核实答案。
-
-</details>
+默认使用上次 `owl-delegate init` 发现的第一个模型。返回的 `target` 是所选模型，`result` 是回答。
 
 ## 如何选择模型
 
-- **指定目标**　用 `--target` 指定一个宿主和模型，只尝试这一个目标。
-- **按难度选择**　用 `--tier` 选择 `low`、`medium` 或 `high`，按个人路由表中的顺序尝试已授权的候选。
+查看默认模型、各难度的候选顺序和配置文件路径。
 
-用 `owl-delegate route --path` 找到配置文件。将示例中的模型 ID 换成实际可用的 ID，保存后运行 `owl-delegate route` 核对顺序。
-
-```yaml
-low:
-  - codex/your-model
-  - claude/your-model
-medium: []
-high: []
+```sh
+owl-delegate route
 ```
 
-路由表只决定顺序，每次委派都要明确授权。只有候选未获授权，或确认不可用且尚未启动，才会尝试下一项。宿主启动后遇到错误或超时，工具会停止自动重派。
+需要手动选模型时，以下两种参数选一个，方括号内换成实际值。
+
+```text
+owl-delegate run (--target [宿主/模型] | --tier [low|medium|high]) < request.json
+```
+
+`--target` 直接点名模型，`--tier` 按难度查表。[填写路由表](docs/guide.md#配置) · [request.json 示例](docs/guide.md#委派一次任务)
 
 ## 继续追问
 
@@ -87,8 +73,7 @@ high: []
   "task": "审阅 a.txt 的措辞，列出含糊的句子并给出依据。",
   "workspace": "/absolute/project",
   "scope": ["a.txt"],
-  "permission": "read-only",
-  "hosts": ["codex", "claude"]
+  "permission": "read-only"
 }
 ```
 

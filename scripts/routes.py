@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import tempfile
 from pathlib import Path
 
 TIERS = ("low", "medium", "high")
@@ -80,3 +81,34 @@ def initialize(path: Path) -> bool:
     with os.fdopen(fd, "w", encoding="utf-8") as stream:
         stream.write(EMPTY)
     return True
+
+
+def first_target(candidates: dict) -> str | None:
+    for host, catalog in candidates.items():
+        for model in catalog["models"]:
+            target = f"{host}/{model}"
+            try:
+                split_target(target)
+            except ValueError:
+                continue
+            return target
+    return None
+
+
+def save_default(path: Path, candidates: dict) -> str | None:
+    target = first_target(candidates)
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        pending = Path(folder) / "default-model"
+        pending.write_text(target or "", encoding="utf-8")
+        pending.replace(path.with_name("default-model"))
+    return target
+
+
+def default_target(path: Path) -> str | None:
+    try:
+        target = path.with_name("default-model").read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return None
+    if target:
+        split_target(target)
+    return target or None

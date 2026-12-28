@@ -87,5 +87,5 @@ def test_digest_does_not_authorize_more_files(env):
     job = cli.job(env)
     first = cli.invoke(env, job)
     again(env, dict(job, scope=[], permission="write"), first, code=2)
-    again(env, dict(job, hosts=["agy"]), first, code=3)
+    again(env, dict(job, hosts=["agy"]), first, code=2)
     assert len(cli.calls(env)) == 1
