@@ -68,20 +68,56 @@ owl-delegate 不判断两段话在业务上是不是同一件事，也不独立�
 
 ## 安装与卸载
 
-在仓库根目录执行以下命令。运行需要 Python 3.9+、可信的绝对路径 PATH 以及至少一个已登录的宿主 CLI。以下示例适用于 macOS 和 Linux，已有同名文件时请先核对归属。
+### 首次初始化
+
+在 macOS 或 Linux 上准备 Python 3.9+，确保 PATH 中的程序来自可信目录。用 CC Switch 全局安装 `owl-owo/owl-delegate`，或通过其他工具将完整 Skill 放到下表中的目录。委派前登录至少一个宿主 CLI。
+
+从任意目录运行一次下面的命令。它下载并执行[固定版本的脚本](https://github.com/owl-owo/owl-delegate/blob/5c7e7834b495c5e047cf02116f4fcc969abab23d/init.sh)，只使用本机已经安装的 Skill。请先确认脚本来源和本地安装目录可信。
 
 ```sh
-mkdir -p "$HOME/.local/bin"
-ln -s "$PWD/scripts/owl_delegate.py" "$HOME/.local/bin/owl-delegate"
-export PATH="$HOME/.local/bin:$PATH"
-owl-delegate route --path
+curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/5c7e7834b495c5e047cf02116f4fcc969abab23d/init.sh | sh
 ```
 
-保留仓库与脚本的相对位置。使用 Skill 时让宿主加载本仓根目录的 `SKILL.md`。卸载时核实 `readlink "$HOME/.local/bin/owl-delegate"` 指向本仓，然后仅移除该链接，并从宿主移除相应 Skill。个人表和宿主会话保留。
+脚本按下表顺序查找，使用第一份包含 `SKILL.md` 和四个运行时 Python 文件的安装。它不会搜索当前项目或临时的 npx 缓存目录。
+
+| 来源 | 查找目录，按先后顺序排列 |
+| --- | --- |
+| CC Switch 默认目录 | `~/.cc-switch/skills/owl-delegate` |
+| CC Switch 统一目录或全局 NPX Skills | `~/.agents/skills/owl-delegate` |
+| 宿主的全局 Skill 目录 | `~/.claude/skills/owl-delegate`、`~/.codex/skills/owl-delegate`、`~/.gemini/config/skills/owl-delegate`、`~/.gemini/antigravity/skills/owl-delegate` |
+| curl 下载后手动解压等本地安装 | 绝对路径 `$XDG_DATA_HOME/owl-delegate`、`~/.local/share/owl-delegate`、`~/.owl-delegate` |
+
+NPX 和 curl 仅支持发现本机已有的安装。若提示 `Skill not found`，检查解压目录中是否多套了一层文件夹。
+
+**离线或自定义目录**可以直接运行所选 Skill 内的脚本。例如 CC Switch 默认安装后可用下面这条命令，无需再执行上面的 curl 命令。
+
+```sh
+sh "$HOME/.cc-switch/skills/owl-delegate/init.sh"
+```
+
+在仓库根目录开发时运行 `sh ./init.sh`。这会优先使用当前这份代码。请保留所选目录，命令链接指向其中的 `scripts/owl_delegate.py`。
+
+### 如何确认初始化成功
+
+脚本会创建 `~/.local/bin/owl-delegate` 链接，并调用一次 `owl-delegate init`。输出 JSON 中的 `path` 是个人路由表路径，`created` 为 `false` 表示沿用已有配置。没有发现宿主也可以完成初始化。
+
+如果 `~/.local/bin` 尚未加入 PATH，脚本会在下列启动文件中追加一行带 `# owl-delegate` 标记的配置，并提示打开新终端。重复运行不会重复追加。
+
+- Zsh 使用 `~/.zshrc`，设置了绝对路径 `ZDOTDIR` 时使用该目录下的 `.zshrc`。
+- Linux Bash 使用 `~/.bashrc`。macOS Bash 按顺序选用已有的 `~/.bash_profile`、`~/.bash_login` 或 `~/.profile`，都不存在时创建 `~/.profile`。
+- 其他 Shell、启动文件为符号链接或现有文件不可读写时，请自行将 `~/.local/bin` 加入 PATH。当前终端也可以直接运行 `"$HOME/.local/bin/owl-delegate" route --path`。
+
+在新终端运行 `owl-delegate route --path`，应返回与 JSON 中 `path` 相同的路径。以后只需运行 `owl-delegate init` 重新探测模型。
 
 ### 已有安装如何升级
 
-旧版命令链接可能指向 `scripts/owl-delegate`。更新仓库后，先用 `readlink "$HOME/.local/bin/owl-delegate"` 核对归属。如果它指向本仓库的旧入口，移除该链接，再按上面的安装命令创建新链接。不要覆盖归属不明的同名文件。个人路由表和宿主会话不需要修改。
+在原目录更新 Skill 后，重新运行初始化脚本即可恢复归档时可能丢失的执行权限。有效的同目标链接和已有路由表会保留。
+
+如果提示命令冲突，先用 `command -v owl-delegate` 和 `readlink "$HOME/.local/bin/owl-delegate"` 核对来源。旧链接可能指向 `scripts/owl-delegate` 或已移动的安装。仅在确认是自己的旧链接后移除该链接，再运行初始化脚本。不要覆盖其他同名文件或程序。
+
+### 卸载
+
+核对链接归属后，仅移除 `~/.local/bin/owl-delegate` 链接，再通过原安装工具移除 Skill。若其他命令仍依赖 `~/.local/bin`，请保留 PATH 配置。否则可移除启动文件中带 `# owl-delegate` 标记的那一行。个人路由表和宿主会话会保留。
 
 ## 配置
 

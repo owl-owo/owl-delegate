@@ -14,23 +14,24 @@
 
 ## 快速开始
 
-在 macOS 或 Linux 上安装 Python 3.9+，并登录至少一个目标 CLI。在仓库根目录运行以下命令。若命令链接已经存在，请先参照[升级说明](docs/guide.md#已有安装如何升级)检查。
+在 macOS 或 Linux 上准备 Python 3.9+，用 CC Switch 全局安装 `owl-owo/owl-delegate`。如果已通过 NPX 或 curl 把 Skill 放在[支持的目录](docs/guide.md#安装与卸载)，可以直接继续。
+
+**首次使用**，在任意目录运行一条命令。它下载并执行固定版本的[初始化脚本](init.sh)，使用本机已安装的 Skill。
 
 ```sh
-mkdir -p "$HOME/.local/bin"
-ln -s "$PWD/scripts/owl_delegate.py" "$HOME/.local/bin/owl-delegate"
-export PATH="$HOME/.local/bin:$PATH"
-owl-delegate init
+curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/5c7e7834b495c5e047cf02116f4fcc969abab23d/init.sh | sh
 ```
 
-`init` 会列出本机能发现的模型，首次运行时创建空路由表，保留已有配置。Claude Code 的模型 ID 需手动提供。
+脚本会注册 `owl-delegate`、列出可发现的模型，并在首次运行时创建空路由表。若脚本提示已更新 Bash 或 Zsh 的 PATH，请打开新终端。以后运行 `owl-delegate init` 即可重新探测，已有配置会保留。
+
+委派前请登录至少一个目标 CLI。Claude Code 的模型 ID 需手动提供。[离线初始化、升级与卸载](docs/guide.md#安装与卸载)
 
 **在对话中试用**　让当前 Agent 加载 [SKILL.md](SKILL.md)，再发送上面的示例，并附上可用的模型 ID。指定目标时无需填写路由表。也可以把 Codex 换成你已登录的其他 CLI。
 
 <details>
 <summary><strong>在终端直接试一次</strong></summary>
 
-把 `your-model` 换成账号可用的 Codex 模型 ID。在仓库根目录运行，命令会将任务和指定文件的内容发给模型，可能消耗额度。
+把 `your-model` 换成账号可用的 Codex 模型 ID。在含有可分享的 `pyproject.toml` 的项目根目录运行，命令会将任务和指定文件的内容发给模型，可能消耗额度。
 
 ```sh
 owl-delegate run --target codex/your-model <<EOF
@@ -45,7 +46,7 @@ owl-delegate run --target codex/your-model <<EOF
 EOF
 ```
 
-返回的 JSON 中，`status` 为 `completed` 时查看 `result`，对照原文件核实答案。长期使用请参见[安装与卸载](docs/guide.md#安装与卸载)。
+返回的 JSON 中，`status` 为 `completed` 时查看 `result`，对照原文件核实答案。
 
 </details>
 
