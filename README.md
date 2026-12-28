@@ -1,5 +1,5 @@
 <p align="center">
-  <strong>简体中文</strong> · <a href="README.en.md" lang="en">English</a> · <a href="https://github.com/owl-owo/owl-delegate/releases/tag/v0.1.0">v0.1.0 首个公开试用版</a>
+  <strong>简体中文</strong> · <a href="README.en.md" lang="en">English</a>
 </p>
 
 <p align="center">
