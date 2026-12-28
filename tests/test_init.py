@@ -245,7 +245,13 @@ def test_invalid_routes_reported_without_editing_config_or_profile(home):
     assert config.read_text() == "invalid" and not (home / ".zshrc").exists()
 
 
-@pytest.mark.parametrize("old_version", [None, "0.0.9", "0.2.0"])
+def newer_version():
+    current = json.loads((ROOT / ".release-please-manifest.json").read_text())["."]
+    major, minor, _ = current.split(".")
+    return f"{major}.{int(minor) + 1}.0"
+
+
+@pytest.mark.parametrize("old_version", [None, "0.0.9", newer_version()])
 def test_piped_installer_stops_before_running_stale_skill(home, old_version):
     """管道安装时先核对版本，避免执行不匹配的本地入口。
 

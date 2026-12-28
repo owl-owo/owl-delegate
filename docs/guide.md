@@ -134,8 +134,6 @@ EOF
 
 ### 已有安装如何升级
 
-[v0.1.0](https://github.com/owl-owo/owl-delegate/releases/tag/v0.1.0) 是首个公开试用版。若使用过开发版，请先更新 Skill，再运行 `owl-delegate --version`，应显示 `owl-delegate 0.1.0`。早期开发副本可能显示 `0.2.0` 或不支持该命令。更新后运行一次 `owl-delegate init` 即可保留已有分档。
-
 `curl` 只下载初始化脚本。脚本在创建链接和写配置前核对本机 CLI 的版本。若版本不符，或旧版无法报告版本，脚本会停止并指出安装目录。请先在 CC Switch 或原安装工具中更新 Skill，再执行上面的初始化命令。用 `owl-delegate --version` 查看本机版本。`owl-delegate init` 的 JSON 也会返回 `version`。离线脚本只检查随附的版本，不联网查询更新。
 
 在原目录更新 Skill 后，重新运行初始化脚本即可恢复归档时可能丢失的执行权限。有效的同目标链接和已有路由表会保留。
@@ -277,6 +275,16 @@ make test
 ```
 
 运行时没有第三方 Python 依赖。pytest 仅供开发使用，测试只使用临时目录和模拟宿主。
+
+## 维护者如何准备发布
+
+代码进入 `main` 后，[Release 工作流](../.github/workflows/release.yml) 先跑测试。通过后，Release Please 根据上次发版以来的提交，在 [Pull requests](https://github.com/owl-owo/owl-delegate/pulls) 创建或更新一张发布 PR。普通提交不会直接发版。单独修改文档、测试或 CI 通常不会生成发布 PR。
+
+- `fix` 升补丁号，`feat` 升次版本号。0.x 阶段的破坏性改动也升次版本号。
+- 查看发布 PR 的 Files changed。核对更新说明、项目版本、锁文件中的本包版本、CLI、安装脚本和发布清单。它们由工具同步。锁文件的选择器使用 Release Please TOML 解析器的 `name.value` 匹配包名。
+- 到 [Actions → Release](https://github.com/owl-owo/owl-delegate/actions/workflows/release.yml) 查看对应运行。确认 `check`、`prepare` 和该候选的 `candidate` 通过。检查失败时打开失败步骤，修复后重新验证。若创建 PR 被拒绝，检查仓库的 Actions 权限。
+
+**当前只准备 PR。** 工作流设置了 `skip-github-release: true`，请保留发布 PR 供评审。正式启用发布后，维护者决定何时合并发布 PR。合并进入 main 后，检查通过才会创建对应提交的标签和同名 Release。已有同名标签时先核对指向，避免覆盖。直接推标签不会触发这个工作流。
 
 ## 真实宿主冒烟测试
 
