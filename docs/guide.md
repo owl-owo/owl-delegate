@@ -134,6 +134,8 @@ EOF
 
 ### 已有安装如何升级
 
+[v0.1.0](https://github.com/owl-owo/owl-delegate/releases/tag/v0.1.0) 是首个公开试用版。若使用过开发版，请先更新 Skill，再运行 `owl-delegate --version`，应显示 `owl-delegate 0.1.0`。早期开发副本可能显示 `0.2.0` 或不支持该命令。更新后运行一次 `owl-delegate init` 即可保留已有分档。
+
 `curl` 只下载初始化脚本。脚本在创建链接和写配置前核对本机 CLI 的版本。若版本不符，或旧版无法报告版本，脚本会停止并指出安装目录。请先在 CC Switch 或原安装工具中更新 Skill，再执行上面的初始化命令。用 `owl-delegate --version` 查看本机版本。`owl-delegate init` 的 JSON 也会返回 `version`。离线脚本只检查随附的版本，不联网查询更新。
 
 在原目录更新 Skill 后，重新运行初始化脚本即可恢复归档时可能丢失的执行权限。有效的同目标链接和已有路由表会保留。

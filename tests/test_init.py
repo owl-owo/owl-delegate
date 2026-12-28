@@ -209,7 +209,7 @@ def test_invalid_routes_reported_without_editing_config_or_profile(home):
     assert config.read_text() == "invalid" and not (home / ".zshrc").exists()
 
 
-@pytest.mark.parametrize("old_version", [None, "0.1.0"])
+@pytest.mark.parametrize("old_version", [None, "0.0.9", "0.2.0"])
 def test_piped_installer_stops_before_running_stale_skill(home, old_version):
     entry = install(home / CC)
     entry.write_text(
@@ -219,6 +219,9 @@ def test_piped_installer_stops_before_running_stale_skill(home, old_version):
         "    Path('ran-init').touch()\n"
         + ("sys.exit(2)\n" if old_version is None else f"print('owl-delegate {old_version}')\n")
     )
+    if old_version is None:
+        # Early development copies had the same metadata but no CLI version support.
+        (home / CC / "pyproject.toml").write_text('[project]\nversion = "0.1.0"\n')
     result = invoke(home)
     assert result.returncode != 0 and "CC Switch" in result.stderr
     assert str(home / CC) in result.stderr

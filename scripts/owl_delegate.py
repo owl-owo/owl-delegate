@@ -19,7 +19,7 @@ import discovery
 import routes
 import runners
 
-VERSION = "0.2.0"
+VERSION = "0.1.0"
 LIMIT = 256 * 1024
 MAX_FILES = 64
 

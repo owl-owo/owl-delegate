@@ -80,7 +80,7 @@ main() (
         fail 'Python 3.9+ is required'
 
     entry=$root/scripts/owl_delegate.py
-    expected="owl-delegate 0.2.0"
+    expected="owl-delegate 0.1.0"
     installed=$(python3 -B "$entry" --version 2>/dev/null) || {
         metadata=$(grep -m 1 '^version = ' "$root/pyproject.toml" 2>/dev/null || true)
         installed="legacy or unreadable Skill ${metadata:-without version metadata}"
