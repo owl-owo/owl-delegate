@@ -207,3 +207,29 @@ def test_invalid_routes_reported_without_editing_config_or_profile(home):
     result = invoke(home)
     assert result.returncode == 2 and "line 1" in result.stderr
     assert config.read_text() == "invalid" and not (home / ".zshrc").exists()
+
+
+@pytest.mark.parametrize("old_version", [None, "0.1.0"])
+def test_piped_installer_stops_before_running_stale_skill(home, old_version):
+    entry = install(home / CC)
+    entry.write_text(
+        "import sys\n"
+        "from pathlib import Path\n"
+        "if 'init' in sys.argv:\n"
+        "    Path('ran-init').touch()\n"
+        + ("sys.exit(2)\n" if old_version is None else f"print('owl-delegate {old_version}')\n")
+    )
+    result = invoke(home)
+    assert result.returncode != 0 and "CC Switch" in result.stderr
+    assert str(home / CC) in result.stderr
+    assert not (home / "ran-init").exists() and not (home / LINK).is_symlink()
+    assert not (home / ".zshrc").exists()
+
+
+def test_installer_and_cli_report_project_version(home):
+    install(home / CC)
+    result = invoke(home)
+    version = json.loads(result.stdout)["version"]
+    assert f'version = "{version}"' in (ROOT / "pyproject.toml").read_text().splitlines()
+    assert f"owl-delegate {version}" in result.stderr
+    assert invoke(home, home / LINK, "--version").stdout.strip() == f"owl-delegate {version}"

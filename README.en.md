@@ -20,7 +20,9 @@ On macOS or Linux, install Python 3.9+ and use CC Switch to install `owl-owo/owl
 curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/main/init.sh | sh
 ```
 
-On first setup or when all three tiers are empty, the first model found (Codex, then Antigravity) suggests routes in one request that may use credits. Existing routes are preserved. If PATH changed, open a new terminal. [Other install locations and offline setup](docs/guide.md#安装与卸载) (Chinese)
+The script checks the installed skill version. If it reports a mismatch, update the skill in CC Switch and rerun the command. Check the version with `owl-delegate --version`.
+
+On first setup or when all tiers are empty, an agent suggests routes in one request that may use credits. Existing routes are preserved. If PATH changed, open a new terminal. [Other install locations and offline setup](docs/guide.md#安装与卸载) (Chinese)
 
 ## Try it in the terminal
 
@@ -39,7 +41,7 @@ Look for the selected model in `target` and the answer in `result`. This request
 
 ## Choose a model
 
-Show the default model, routes by difficulty, and configuration file path.
+Show the default model, ranked routes, and configuration path. Each generated tier picks one model per host with a listed candidate. If the preferred host cannot start, `--tier` tries the next host in order.
 
 ```sh
 owl-delegate route

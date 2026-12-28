@@ -24,7 +24,7 @@ def calls(tmp_path, monkeypatch):
     monkeypatch.setattr(
         cli,
         "suggest_routes",
-        lambda model, targets: {"low": [model], "medium": [model], "high": [model]},
+        lambda model, targets: dict.fromkeys(cli.routes.TIERS, [model, "codex/third"]),
     )
     log = []
 

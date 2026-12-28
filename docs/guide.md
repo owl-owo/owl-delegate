@@ -74,7 +74,7 @@ owl-delegate 不判断两段话在业务上是不是同一件事，也不独立�
 
 在 macOS 或 Linux 上准备 Python 3.9+，确保 PATH 中的程序来自可信目录。用 CC Switch 全局安装 `owl-owo/owl-delegate`，或通过其他工具将完整 Skill 放到下表中的目录。委派前登录至少一个宿主 CLI。
 
-首次安装或三档全空时，初始化会自动发起至多一次模型请求，可能消耗额度。可从任意目录运行下面的命令。它下载并执行[main 分支的初始化脚本](https://github.com/owl-owo/owl-delegate/blob/main/init.sh)，只使用本机已经安装的 Skill。请先确认脚本来源和本地安装目录可信。
+首次安装或三档全空时，初始化会自动发起至多一次模型请求，可能消耗额度。可从任意目录运行下面的命令。它下载并执行[main 分支的初始化脚本](https://github.com/owl-owo/owl-delegate/blob/main/init.sh)，只使用本机已经安装的 Skill。请先确认脚本来源和本地安装目录可信。安装脚本会显示所选路径和版本。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/main/init.sh | sh
@@ -134,6 +134,8 @@ EOF
 
 ### 已有安装如何升级
 
+`curl` 只下载初始化脚本。脚本在创建链接和写配置前核对本机 CLI 的版本。若版本不符，或旧版无法报告版本，脚本会停止并指出安装目录。请先在 CC Switch 或原安装工具中更新 Skill，再执行上面的初始化命令。用 `owl-delegate --version` 查看本机版本。`owl-delegate init` 的 JSON 也会返回 `version`。离线脚本只检查随附的版本，不联网查询更新。
+
 在原目录更新 Skill 后，重新运行初始化脚本即可恢复归档时可能丢失的执行权限。有效的同目标链接和已有路由表会保留。
 
 如果提示命令冲突，先用 `command -v owl-delegate` 和 `readlink "$HOME/.local/bin/owl-delegate"` 核对来源。旧链接可能指向 `scripts/owl-delegate` 或已移动的安装。仅在确认是自己的旧链接后移除该链接，再运行初始化脚本。不要覆盖其他同名文件或程序。
@@ -148,22 +150,27 @@ EOF
 2. 按需要编辑 `owl-delegate route --path` 返回的文件。默认路径为 `~/.config/owl-delegate/routes.yaml`，支持绝对路径 `XDG_CONFIG_HOME`。已有默认值和分档顺序可直接手动调整。
 3. 用 `owl-delegate route` 查看路径和顺序。两条查询都不创建文件、不探测宿主、不调用模型。
 
-**自动分档**仅在新建或三档全空时进行。CLI 在空目录中只读调用首个发现的候选一次，最多等待 120 秒，发送模型 ID、可用描述和分档要求。低档侧重速度与成本，中档兼顾能力，高档侧重复杂推理。没有可靠依据的档位可留空。程序校验候选是否来自本次目录及同档是否重复，不验证实际价格或性能。已有任一档非空时保留所有档位和顺序。
+**自动分档**仅在新建或三档全空时进行。CLI 在空目录中只读调用首个发现的候选一次，最多等待 120 秒，发送模型 ID、可用描述和分档要求。低档侧重速度与成本，中档兼顾能力，高档侧重复杂推理。
+
+Agent 在每个档位内为每个有候选的宿主各选一个最合适的模型，再把这些模型按优先级排序。一个模型可用于不同档位。如果发现 Codex 和 Antigravity 两端都有模型，每档必须各含一个。程序拒绝未发现的模型、同档重复宿主或缺少任一宿主的多端方案，保留默认模型，并通过 `warning` 提示原因。只有一个宿主时会提示无法跨宿主备用。程序不验证实际价格或性能。
+
+已有任一档非空时保留全部手填顺序。若想重新生成，请先备份 `routes.yaml`，将三个档位都设为 `[]`，保留 `default`，再运行 `owl-delegate init`。
 
 如果没有候选，保留现有设置。Agent 超时或给出非法结果时不采用建议，保留默认模型，返回警告。三档仍为空时可重新运行 `init` 再试，也可手动填写。查询和日常委派不会重新分档。
 
-配置仅接受下面的 YAML 子集。`default` 是一个可选的宿主和模型组合。把示例 ID 换成实际模型。三个档位各一次，列表项缩进两空格，空档使用 `[]`。同一档可多次使用同一宿主的不同模型。配置本身不授权。允许整行注释，行尾注释前需要空白。例如 `codex/manual # 首选` 有效，`codex/manual#备注` 会报告错误行号。普通委派信任手填的模型名，不再探测模型。
+配置仅接受下面的 YAML 子集。`default` 是一个可选的宿主和模型组合。把示例 ID 换成实际模型。三个档位各一次，列表项缩进两空格，空档使用 `[]`。手动配置时，同一档仍可填写同一宿主的多个不同模型。配置本身不授权。允许整行注释，行尾注释前需要空白。例如 `codex/manual # 首选` 有效，`codex/manual#备注` 会报告错误行号。普通委派信任手填的模型名，不再探测模型。
 
 ```yaml
 default: codex/example-large
 low:
-  - claude/example-small
   - agy/example-fast
   - codex/example-light
-medium: []
+medium:
+  - codex/example-medium
+  - agy/example-balanced
 high:
   - codex/example-large
-  - claude/example-large
+  - agy/example-large
 ```
 
 ## 委派一次任务

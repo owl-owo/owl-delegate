@@ -80,6 +80,14 @@ main() (
         fail 'Python 3.9+ is required'
 
     entry=$root/scripts/owl_delegate.py
+    expected="owl-delegate 0.2.0"
+    installed=$(python3 -B "$entry" --version 2>/dev/null) || {
+        metadata=$(grep -m 1 '^version = ' "$root/pyproject.toml" 2>/dev/null || true)
+        installed="legacy or unreadable Skill ${metadata:-without version metadata}"
+    }
+    if [ "$installed" != "$expected" ]; then
+        fail "Found $installed at $root. Expected $expected. Update the Skill in CC Switch or your installer, then rerun init.sh."
+    fi
     bin=$HOME/.local/bin
     link=$bin/owl-delegate
     if [ -L "$link" ] || [ -e "$link" ]; then
@@ -92,7 +100,7 @@ main() (
     [ -x "$entry" ] || chmod u+x "$entry"
     mkdir -p "$bin"
     [ -L "$link" ] || ln -s "$entry" "$link"
-    printf 'Using %s\n' "$entry" >&2
+    printf 'Using %s at %s\n' "$installed" "$entry" >&2
     "$link" init
     configure_path
 )

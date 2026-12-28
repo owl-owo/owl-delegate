@@ -100,13 +100,18 @@ def available(candidates: dict) -> dict[str, str]:
 def validate(choices: object, targets: dict) -> dict[str, list[str]]:
     if not isinstance(choices, dict) or set(choices) != set(TIERS):
         raise ValueError("expected low, medium and high")
+    expected = {split_target(target)[0] for target in targets}
     for tier, items in choices.items():
         if not isinstance(items, list) or any(
             not isinstance(item, str) or item not in targets for item in items
         ):
             raise ValueError(f"invalid or undiscovered target in {tier}")
-        if len(items) != len(set(items)):
-            raise ValueError(f"duplicate target in {tier}")
+        hosts = {split_target(item)[0] for item in items}
+        if len(hosts) != len(items):
+            raise ValueError(f"duplicate host in {tier}; expected one model per host")
+        if len(expected) > 1 and hosts != expected:
+            missing = ", ".join(sorted(expected - hosts))
+            raise ValueError(f"missing cross-host coverage in {tier}: {missing}")
     if not any(choices.values()):
         raise ValueError("agent returned three empty tiers")
     return choices
@@ -142,6 +147,8 @@ def initialize(path: Path, targets: dict, suggest: Callable) -> dict:
                 generated = True
                 if missing := [tier for tier in TIERS if not choices[tier]]:
                     warning = "unassigned tiers: " + ", ".join(missing)
+                elif len({split_target(t)[0] for t in targets}) == 1:
+                    warning = "only one host discovered; no cross-host backup"
         else:
             warning = "no models discovered; sign in or configure routes manually"
     if default and (generated or "default" not in table):

@@ -25,8 +25,8 @@ def test_init_persists_agent_choices_and_route_shows_them(tmp_path, monkeypatch,
         "codex": {"status": "listed", "models": ["nova-3"]},
     }
     choices = {
-        "low": ["agy/orbit-2"],
-        "medium": ["agy/orbit-7"],
+        "low": ["agy/orbit-2", "codex/nova-3"],
+        "medium": ["agy/orbit-7", "codex/nova-3"],
         "high": ["codex/nova-3", "agy/orbit-7"],
     }
     calls = []
@@ -130,3 +130,33 @@ def test_partial_suggestion_warns_and_is_not_regenerated(tmp_path, monkeypatch, 
     monkeypatch.setattr(cli.runners, "run_once", pytest.fail)
     assert cli.main() == 0
     assert json.loads(capsys.readouterr().out)["routes"]["low"] == ["agy/new-id"]
+
+
+@pytest.mark.parametrize(
+    "invalid", [["codex/a"], ["codex/a", "codex/b"], [], ["agy/c", "codex/a", "agy/d"]]
+)
+def test_multi_host_plans_must_cover_every_host_once_per_tier(tmp_path, invalid):
+    targets = dict.fromkeys(["codex/a", "codex/b", "agy/c", "agy/d"], "")
+    path = tmp_path / "routes.yaml"
+    choices = {"low": ["agy/c", "codex/a"], "medium": invalid, "high": ["codex/b", "agy/d"]}
+    report = cli.routes.initialize(path, targets, lambda *_: choices)
+    assert "route generation failed" in report["warning"] and "medium" in report["warning"]
+    assert cli.routes.default_target(path) == "codex/a"
+    assert not any(report["routes"].values())
+
+
+def test_manual_same_host_backups_are_preserved(tmp_path):
+    path = tmp_path / "routes.yaml"
+    original = "default: codex/a\nlow:\n  - codex/a\n  - codex/b\nmedium: []\nhigh: []\n"
+    path.write_text(original)
+    report = cli.routes.initialize(path, {"codex/a": "", "agy/c": ""}, pytest.fail)
+    assert report["routes"]["low"] == ["codex/a", "codex/b"]
+    assert path.read_text() == original
+
+
+def test_single_host_cannot_offer_cross_host_backup(tmp_path):
+    path = tmp_path / "routes.yaml"
+    choices = dict.fromkeys(cli.routes.TIERS, ["codex/a"])
+    report = cli.routes.initialize(path, {"codex/a": ""}, lambda *_: choices)
+    assert report["routes"] == choices
+    assert "no cross-host backup" in report["warning"]

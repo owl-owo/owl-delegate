@@ -20,7 +20,9 @@
 curl -fsSL https://raw.githubusercontent.com/owl-owo/owl-delegate/main/init.sh | sh
 ```
 
-首次初始化或三档全空时，脚本会请首个发现的模型分配路由（先查 Codex，再查 Antigravity），可能消耗一次调用额度。已有分档会保留。若提示 PATH 已更新，请打开新终端。[其他安装目录与离线用法](docs/guide.md#安装与卸载)
+脚本会核对本机 Skill 版本。若提示版本不符，请先在 CC Switch 更新 Skill，再运行上面的命令。用 `owl-delegate --version` 查看版本。
+
+首次初始化或三档全空时，Agent 会用一次请求生成路由，可能消耗额度。已有分档会保留。若提示 PATH 已更新，请打开新终端。[其他安装目录与离线用法](docs/guide.md#安装与卸载)
 
 ## 在终端直接试一次
 
@@ -39,7 +41,7 @@ EOF
 
 ## 如何选择模型
 
-查看默认模型、各难度的候选顺序和配置文件路径。
+查看默认模型、各档候选顺序和配置文件路径。自动分档时，每档从每个有候选的宿主选一个模型。首选宿主无法启动时，`--tier` 会按顺序尝试其他宿主。
 
 ```sh
 owl-delegate route

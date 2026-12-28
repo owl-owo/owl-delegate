@@ -263,3 +263,20 @@ def test_minimal_explicit_routes(env, options):
 def test_missing_fields_and_removed_filter_stop_before_dispatch(env, data):
     assert invoke(env, data, code=2)["started"] is False
     assert not calls(env)
+
+
+def test_generated_routes_fail_over_to_another_host(env):
+    import routes
+
+    path = Path(env["XDG_CONFIG_HOME"]) / "owl-delegate/routes.yaml"
+    path.write_text(routes.EMPTY)
+    choices = dict.fromkeys(routes.TIERS, ["agy/first", "codex/second"])
+    report = routes.initialize(path, {"agy/first": "", "codex/second": ""}, lambda *_: choices)
+    assert report["warning"] is None
+    for tier in routes.TIERS:
+        reply = invoke(env, job(env), "--tier", tier)
+        assert reply["target"] == "codex/second"
+        assert reply["skipped"] == [
+            {"target": "agy/first", "reason": "host not found on absolute PATH"}
+        ]
+    assert [call[0] for call in calls(env)] == ["codex"] * 3
