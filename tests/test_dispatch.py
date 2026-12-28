@@ -94,6 +94,10 @@ def calls(env):
 
 
 def test_order_and_explicit_target(env):
+    """区分按档派发和点名派发，防止错误配置挡住直接指定的目标。
+
+    按档应跳过缺失宿主。损坏路由表后按档报错，直接点名仍能调用指定宿主。
+    """
     first = invoke(env, job(env))
     assert first["target"] == "codex/second" and first["skipped"][0]["target"] == "agy/first"
     assert first["result"] == "reviewed" and first["actual_model"] is None
@@ -106,6 +110,10 @@ def test_order_and_explicit_target(env):
 
 
 def test_empty_legacy_and_exhausted(env):
+    """候选为空、请求带旧字段或指定宿主缺失时，防止误派发。
+
+    空档和目标缺失应返回不可用，旧 hosts 字段应被拒绝，均无宿主调用。
+    """
     assert invoke(env, job(env), "--tier", "medium", code=3)["started"] is False
     assert invoke(env, job(env, hosts=["agy"]), code=2)["started"] is False
     assert invoke(env, job(env, hosts=["agy"]), "--target", "codex/x", code=2)["started"] is False
@@ -132,11 +140,19 @@ def test_empty_legacy_and_exhausted(env):
     ],
 )
 def test_invalid_requests(env, fields):
+    """逐项传入错误版本、权限、范围、工作区或任务字段，防止无效请求外发。
+
+    每种输入均应返回 invalid，宿主调用记录为空。
+    """
     assert invoke(env, job(env, **fields), code=2)["status"] == "invalid"
     assert not calls(env)
 
 
 def test_no_recursion_or_link_escape(env):
+    """防止通过符号链接读取文件或由受托进程再次派发。
+
+    指定符号链接和带递归标记的请求都应在调用宿主前被拒绝。
+    """
     f = Path(env["FILE"])
     (f.parent / "other").symlink_to(f)
     invoke(env, job(env, scope=["other"]), code=2)
@@ -145,6 +161,10 @@ def test_no_recursion_or_link_escape(env):
 
 
 def test_directory_is_read_only_and_filtered(env):
+    """按目录交接时，防止整目录授权写入或发送无关内容。
+
+    目录写入应被拒绝。只读时只发送可见文件，隐藏内容和目录外文件不发送，正文不进参数。
+    """
     work = Path(env["FILE"]).parent
     (work / "src").mkdir()
     (work / "src/file").write_text("visible")
@@ -159,6 +179,10 @@ def test_directory_is_read_only_and_filtered(env):
 
 @pytest.mark.parametrize("mode,rc", [("timeout", 5), ("broken", 5), ("permission", 4)])
 def test_no_retry_after_start(env, mode, rc):
+    """按档派发已经启动时，防止异常引起重复执行。
+
+    超时或异常退出应以 5 退出，权限拒绝以 4 退出。均只调用一次原宿主。
+    """
     args = ["--tier", "low", "--timeout", "0.4" if mode == "timeout" else "4"]
     result = invoke(dict(env, MODE=mode), job(env), *args, code=rc)
     assert result["status"] in ("unknown", "failed")
@@ -167,6 +191,10 @@ def test_no_retry_after_start(env, mode, rc):
 
 
 def test_resume_requires_same_task_target_and_scope(env):
+    """防止跨任务、目标、权限或文件范围复用原会话。
+
+    原目标可带会话号追问。目标缺失或条件改变应拒绝，另开任务不带旧会话号。
+    """
     first = invoke(env, job(env))
     retry = job(env, task="recheck", resume=first["resume"])
     invoke(env, retry, "--target", "codex/second")
@@ -181,6 +209,10 @@ def test_resume_requires_same_task_target_and_scope(env):
 
 
 def test_edit_new_and_existing_files(env):
+    """一次授权既包括已有文件也包括新文件，检查写回和报告是否一致。
+
+    旧文件应被替换，新文件应被创建，两个路径都出现在 changed 中。
+    """
     reply = {"summary": "updated", "files": {"a.txt": "replaced", "b.txt": "added"}}
     env["REPLY"] = json.dumps(reply)
     result = invoke(env, job(env, permission="write", scope=["a.txt", "b.txt"]))
@@ -190,6 +222,10 @@ def test_edit_new_and_existing_files(env):
 
 
 def test_reject_invalid_writes_and_preserve_changes(env):
+    """防止越界建议部分落盘，或用过时结果覆盖本地改动。
+
+    含未授权文件的写回整批拒绝。若执行期间原件已变，保留用户的新内容。
+    """
     f = Path(env["FILE"])
     env["REPLY"] = json.dumps({"summary": "oops", "files": {"a.txt": "x", "b.txt": "y"}})
     invoke(env, job(env))
@@ -203,6 +239,10 @@ def test_reject_invalid_writes_and_preserve_changes(env):
 
 
 def test_independent_install(env):
+    """只复制运行脚本，检查独立安装是否依赖开发工具或看板。
+
+    没有 uv、pytest、Rail 和看板时仍能查表和派发。移除副本后链接失效。
+    """
     home = Path(env["HOME"])
     dest = home / "installed/scripts"
     dest.mkdir(parents=True)
@@ -234,6 +274,10 @@ def test_independent_install(env):
 
 
 def test_readme_contract_round_trip(env):
+    """把 README 示例作为输入，防止文档与实际返回格式脱节。
+
+    成功结果与续接字段应匹配示例，空档返回与示例相同，两次请求只调用一次宿主。
+    """
     examples = (ROOT / "README.md").read_text().split("```json\n")[1:]
     request, expected, empty = [json.loads(block.split("```")[0]) for block in examples]
     request["workspace"] = str(Path(env["FILE"]).parent)
@@ -247,6 +291,10 @@ def test_readme_contract_round_trip(env):
 
 @pytest.mark.parametrize("options", [("--target", "codex/second"), ("--tier", "low")])
 def test_minimal_explicit_routes(env, options):
+    """点名或按档只传任务和范围，检查省略字段时是否仍能正确交接。
+
+    应选中指定目标，使用当前目录和只读权限，发送选中文件，每次生成不同任务号。
+    """
     data = {"task": "Review", "scope": ["work/a.txt"]}
     reply = invoke(env, data, *options)
     assert reply["target"] == "codex/second"
@@ -261,11 +309,19 @@ def test_minimal_explicit_routes(env, options):
     [{}, {"task": "review"}, {"scope": []}, {"task": "review", "scope": [], "hosts": ["codex"]}],
 )
 def test_missing_fields_and_removed_filter_stop_before_dispatch(env, data):
+    """缺少任务或范围，或仍传旧筛选字段时，防止不完整请求被执行。
+
+    所有变体都应在启动前被拒绝，调用日志为空。
+    """
     assert invoke(env, data, code=2)["started"] is False
     assert not calls(env)
 
 
 def test_generated_routes_fail_over_to_another_host(env):
+    """自动分档的首选宿主缺失时，检查备用顺序是否实际生效。
+
+    三档都应记录跳过首选的原因，并各调用一次第二个宿主。
+    """
     import routes
 
     path = Path(env["XDG_CONFIG_HOME"]) / "owl-delegate/routes.yaml"

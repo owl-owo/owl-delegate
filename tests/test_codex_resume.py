@@ -4,6 +4,10 @@ import runners
 
 
 def test_codex_fresh_and_resume_use_compatible_restrictions():
+    """区分 Codex 新会话和续接参数，避免续接报错或丢失限制。
+
+    两种调用均保留只读和工具限制。续接应禁用记忆及多代理，并携带原会话号。
+    """
     fresh, _ = runners._codex("sample", "read", "")
     resumed, _ = runners._codex("sample", "recall", "abc123")
     for flag in ("--no-subagents", "--no-read-memories"):

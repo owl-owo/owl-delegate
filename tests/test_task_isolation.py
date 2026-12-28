@@ -31,6 +31,10 @@ if os.getenv("HOLD"):
 
 
 def test_dirty_task_does_not_block_other_tasks(env):
+    """任务目录有残留时，防止污染其他任务或随意清除现场。
+
+    原任务重试应被拦下，另一任务能在不同目录运行，残留仍在用户目录内。
+    """
     log = host(env)
     job = cli.job(env, task_id="../messy")
     cli.invoke(dict(env, DIRTY="1"), job, code=5)
@@ -42,6 +46,10 @@ def test_dirty_task_does_not_block_other_tasks(env):
 
 
 def test_local_duplicate_stops_but_other_workspace_can_run(env):
+    """同一任务仍在执行时，防止重复启动或误锁其他工作区。
+
+    同工作区重复请求应报忙且不加派，另一工作区能运行，原任务结束后可在原目录续接。
+    """
     log = host(env)
     release = log.with_name("release")
     job = cli.job(env)

@@ -28,6 +28,10 @@ def clean(root, *args, **env):
 
 
 def test_clean_twice_only_local_caches(repo):
+    """连续清理两次，防止重复执行误删项目文件或个人数据。
+
+    两次都应成功，项目缓存消失，源码、虚拟环境、外部缓存和个人配置保持原样。
+    """
     for folder in (".pytest_cache", "scripts/__pycache__", "tests/__pycache__"):
         dest = repo / folder
         dest.mkdir()
@@ -53,6 +57,10 @@ def test_clean_twice_only_local_caches(repo):
 
 @pytest.mark.parametrize("target", [".pytest_cache", "scripts", "tests/__pycache__"])
 def test_refuse_link_before_cleaning(repo, target):
+    """缓存或源码目录指向外部时，防止清理程序沿链接误删文件。
+
+    三个位置中任一处出现符号链接，清理都应失败，链接和外部字节码仍在。
+    """
     external = repo.parent / "external"
     external.mkdir()
     (external / "__pycache__").mkdir()
@@ -67,6 +75,10 @@ def test_refuse_link_before_cleaning(repo, target):
 
 
 def test_new_run_uses_private_temporary_directory_and_returns_test_status(repo):
+    """用模拟的 uv 检查测试环境，避免继承筛选参数或掩盖失败。
+
+    应冻结依赖、忽略外部 pytest 参数、回收临时目录，并传回退出码 7。
+    """
     uv = repo.parent / "uv"
     uv.write_text(
         f"#!{sys.executable} -S\n"
@@ -88,6 +100,10 @@ sys.exit(7)
 
 
 def test_unknown_files_are_preserved(repo):
+    """缓存目录混入手写文件时，防止把用户资料当作缓存删除。
+
+    清理应报错，并保留 manual.txt 的原始内容。
+    """
     path = repo / "scripts/__pycache__"
     path.mkdir()
     (path / "manual.txt").write_text("keep")

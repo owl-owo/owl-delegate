@@ -65,6 +65,10 @@ def invoke(home, *args, script=None, **env):
     ],
 )
 def test_pipe_finds_global_skill_and_creates_working_command(home, folder):
+    """模拟管道安装，确认不同全局目录中的完整 Skill 都能被找到。
+
+    命令链接应指向对应入口。无宿主时创建空表，新终端能查到配置路径。
+    """
     entry = install(home / folder)
     entry.chmod(0o644)
     result = invoke(home)
@@ -80,6 +84,10 @@ def test_pipe_finds_global_skill_and_creates_working_command(home, folder):
 
 
 def test_cc_switch_first_and_repeat_keeps_user_files(home):
+    """多份安装并存时，防止选错来源或重复初始化覆盖用户设置。
+
+    优先使用 CC Switch。再次运行不重复添加路径，也不改写自定义路由。
+    """
     install(home / ".agents/skills/owl-delegate")
     entry = install(home / CC)
     profile = home / ".zshrc"
@@ -97,6 +105,10 @@ def test_cc_switch_first_and_repeat_keeps_user_files(home):
 
 
 def test_local_init_uses_own_directory_and_existing_path(home):
+    """从本地脚本安装时，防止误选全局副本或多写启动配置。
+
+    命令应指向本地目录。命令目录已在 PATH 时无需新建 .zshrc。
+    """
     install(home / CC)
     root = home / "custom folder"
     entry = install(root)
@@ -108,6 +120,10 @@ def test_local_init_uses_own_directory_and_existing_path(home):
 
 
 def test_xdg_data_and_config_with_linked_profile(home):
+    """自定义安装与配置目录时，防止改写由外部管理的启动文件。
+
+    使用指定目录，保留链接指向的文件内容，并提示命令位置。
+    """
     entry = install(home / "data/owl-delegate")
     original = home / "dotfiles"
     original.write_text("# managed")
@@ -120,6 +136,10 @@ def test_xdg_data_and_config_with_linked_profile(home):
 
 @pytest.mark.parametrize("kind", ["file", "directory", "dangling", "other", "shadow"])
 def test_refuse_conflicts_before_initializing(home, kind):
+    """命令位置冲突或同名命令抢先匹配时，防止覆盖现有内容。
+
+    遇到文件、目录、失效链接、其他链接或同名命令都应停止，不写配置或启动文件。
+    """
     install(home / CC)
     link = home / LINK
     link.parent.mkdir(parents=True)
@@ -147,6 +167,10 @@ def test_refuse_conflicts_before_initializing(home, kind):
 
 
 def test_pipe_does_not_install_from_current_project_or_partial_skill(home):
+    """管道安装时，防止执行当前目录的代码或残缺的全局副本。
+
+    全局副本缺少路由模块时应提示找不到 Skill，不创建命令目录或配置。
+    """
     (home / "SKILL.md").write_text("local")
     shutil.copytree(ROOT / "scripts", home / "scripts")
     entry = install(home / CC)
@@ -158,6 +182,10 @@ def test_pipe_does_not_install_from_current_project_or_partial_skill(home):
 
 @pytest.mark.parametrize("missing", [True, False])
 def test_requires_python_before_making_changes(home, missing):
+    """先检查 Python 是否可用，避免环境不满足时留下半套安装。
+
+    解释器缺失或检查失败时应提示版本要求，不创建命令目录或配置。
+    """
     install(home / CC)
     python = home / "tools/python3"
     python.unlink()
@@ -178,6 +206,10 @@ def test_requires_python_before_making_changes(home, missing):
     ],
 )
 def test_new_shell_finds_command_once(home, shell, platform, profile):
+    """检查不同系统和 Shell 的启动文件，避免新终端找不到命令或重复添加路径。
+
+    模拟 Bash 或 Zsh 连读两次对应配置，应找到安装命令，路径只追加一次。
+    """
     shell_path = shutil.which(shell)
     if not shell_path:
         shell_path = "/bin/sh"  # The generated profile snippet is POSIX.
@@ -200,6 +232,10 @@ def test_new_shell_finds_command_once(home, shell, platform, profile):
 
 
 def test_invalid_routes_reported_without_editing_config_or_profile(home):
+    """已有路由表损坏时，防止安装过程覆盖用户配置。
+
+    应以退出码 2 提示首行错误，保留原表且不新建 .zshrc。
+    """
     install(home / CC)
     config = home / ".config/owl-delegate/routes.yaml"
     config.parent.mkdir(parents=True)
@@ -211,6 +247,10 @@ def test_invalid_routes_reported_without_editing_config_or_profile(home):
 
 @pytest.mark.parametrize("old_version", [None, "0.0.9", "0.2.0"])
 def test_piped_installer_stops_before_running_stale_skill(home, old_version):
+    """管道安装时先核对版本，避免执行不匹配的本地入口。
+
+    版本不可查、过旧或过新均应提示更新位置，不运行初始化、不建链接或启动文件。
+    """
     entry = install(home / CC)
     entry.write_text(
         "import sys\n"
@@ -230,6 +270,10 @@ def test_piped_installer_stops_before_running_stale_skill(home, old_version):
 
 
 def test_installer_and_cli_report_project_version(home):
+    """核对安装后显示的版本，避免不同入口给出矛盾信息。
+
+    初始化结果、项目元数据、安装提示和命令行版本应一致。
+    """
     install(home / CC)
     result = invoke(home)
     version = json.loads(result.stdout)["version"]
